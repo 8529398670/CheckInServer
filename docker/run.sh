@@ -98,7 +98,8 @@ if [ -d "$DATA_DIR" ] && [ -n "$( ls -A "$DATA_DIR" 2>/dev/null )" ] \
   echo "       meant for this app, run: touch \"${DATA_DIR}/${DATA_MARKER}\"" >&2
   exit 1
 fi
-mkdir -p "$DATA_DIR"
+# Readable whatever the umask here: the checks below look inside from this side.
+( umask 022; mkdir -p "$DATA_DIR" )
 
 # docker: settings that changed since the last start were shown, and agreed
 # to, by confirm_docker_changes inside build_image above.
