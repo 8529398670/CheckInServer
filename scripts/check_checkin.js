@@ -58,7 +58,7 @@ async function desks( ann , bob ) {
   const [ came , twice ] = await Promise.allSettled( [ ann.desk.checkIn( made.id , { children: [ ana.id , ben.id ] } ) , ann.desk.checkIn( made.id , { children: [ ana.id , ben.id ] } ) ] );
   check( "a double click is one check-in" , came.status === "fulfilled" && twice.status === "rejected" && twice.reason.code === "checkin_recent_visit" && twice.reason.visit_id === came.value.id , [ came , twice ] );
   const visit = came.value;
-  check( "the visit" , visit.station === "Tester" && visit.children.length === 2 && visit.tags.length === 3 && visit.tags[ 0 ].extra === "Ana, Ben" && /^[A-Z0-9]{4}$/.test( visit.code ) , visit );
+  check( "the visit" , visit.station === "Tester" && visit.children.length === 2 && visit.tags.length === 3 && visit.tags[ 0 ].extra === "Ana , Ben" && /^[A-Z0-9]{4}$/.test( visit.code ) , visit );
   const more = await ann.desk.checkIn( made.id , { children: [ ben.id ] , again: true } );
   check( "again, when someone says so" , more.children.length === 1 && more.code !== visit.code , more );
   check( "still offline" , ( await ann.store.sync.status() ).state === "offline" );

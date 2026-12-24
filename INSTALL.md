@@ -76,11 +76,14 @@ Docker, on a computer that is always on, behind HTTPS.
 
 `docker/update.sh` fetches and starts a newer version.
 
-## Turning syncing on
+## Connecting it to the hosted app
 
 1. In the hosted app, make an access key: **Account**, **API Keys**, admin role.
 2. On the check-in computer, open **Sync** as an admin, enter the hosted app's
-   address and that key, and switch it on.
+   address and that key, and save. Syncing itself is on already.
+
+If the hosted app already has an encryption key, do this before making one on
+the check-in computer. It takes the hosted app's.
 
 Everything saved so far is sent, and changes go both ways from then on. An
 interrupted sync carries on where it stopped. If the same record was changed in

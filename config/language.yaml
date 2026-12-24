@@ -101,6 +101,8 @@ checkin:
   standing_offline: "No connection"
   standing_offline_mode: "Offline mode"
   offline_mode_body: "Everything is saved on this computer, and nothing is sent anywhere."
+  standing_unconnected: "On this computer"
+  unconnected_body: "Everything is saved on this computer. To sync, enter the hosted app's address and an access key below."
   standing_problem: "Sync problem"
   waiting: "{count} waiting"
   last_sync: "Last sync {when}"
@@ -154,7 +156,7 @@ checkin:
   sync_now: "Sync now"
   # Syncing this computer with the hosted app, for admins.
   hosted_heading: "Hosted app"
-  hosted_body: "Off is offline mode: this computer contacts no other server. Switch it on and everything saved so far is sent, and changes go both ways from then on."
+  hosted_body: "Enter its address and an access key, and everything saved so far is sent, and changes go both ways from then on. Off is offline mode: this computer contacts no other server."
   hosted_on: "Sync with the hosted app"
   hosted_address: "Its private address"
   hosted_key: "Access key"
@@ -192,6 +194,7 @@ checkin:
   setup_ready: "The encryption key was made on {date}."
   setup_none: "There is no encryption key yet."
   create_body: "The encryption key is made in this browser and locks every name and visit. The server never gets it, so nobody can recover it for you."
+  create_connect: "Already have a hosted app with a key? Do not create another one here, or the two cannot sync. Connect this computer to it first:"
   create_button: "Create Encryption Key"
   create_finish: "Finish"
   created_checkin: "The encryption key is ready"
@@ -480,7 +483,7 @@ checkin:
     The same codes, and a Here Now screen.
     Enter the code to see the children and who may pick them up, then check them out. The time and the person are saved.
   setting_tag_logo: "Logo"
-  help_tag_logo: "A picture for the foot of every tag. Black on white prints best. Empty leaves it out."
+  help_tag_logo: "A picture for the foot of every tag. Black on white prints best. Without one, the names are larger."
   logo_label: "The logo on the tags"
   logo_remove: "Remove Logo"
   setting_site_public_url: "Public Site Address"

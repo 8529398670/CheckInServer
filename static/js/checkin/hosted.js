@@ -20,6 +20,8 @@ const CheckinHosted = {
 	get local() { return Boolean( this.now ) && this.now.mode !== "hosted"; },
 	get offline() { return Boolean( this.now ) && this.now.mode === "offline"; },
 	get on() { return Boolean( this.now ) && this.now.mode === "on"; },
+	// On, as a new install is, but nobody has said where the hosted app is.
+	get unconnected() { return this.on && !this.now.has_key; },
 
 	async refresh() {
 		let now;
@@ -29,6 +31,8 @@ const CheckinHosted = {
 			return;
 		}
 		this.now = now;
+		// It may just have taken the hosted app's key.
+		if ( now.has_key && Checkin.setup && !Checkin.setup.ready ) await Checkin.refreshSetup();
 		this.paint();
 		if ( now.held ) this.merge();
 	},
@@ -38,6 +42,7 @@ const CheckinHosted = {
 		if ( !this.local ) return "";
 		if ( this.offline ) return "offline_mode";
 		if ( this.now.problem ) return "problem";
+		if ( this.unconnected ) return "unconnected";
 		return this.now.unsent || this.now.held || !this.now.last_sync ? "syncing" : "synced";
 	},
 
@@ -55,7 +60,8 @@ const CheckinHosted = {
 			Dom.get( "sync-hosted-address" ).value = this.now.address;
 		}
 		this.paintForm();
-		Checkin.paintStatus();
+		if ( Checkin.state === "no_key" ) Checkin.paint();
+		else Checkin.paintStatus();
 	},
 
 	paintForm() {

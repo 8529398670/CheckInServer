@@ -12,6 +12,7 @@ const vm = require( "vm" );
 const page = vm.createContext( { crypto: require( "crypto" ).webcrypto , TextEncoder , TextDecoder , Uint8Array , CompressionStream , DecompressionStream , Blob , btoa , atob , structuredClone } );
 const run = ( file , name ) => vm.runInContext( fs.readFileSync( path.join( __dirname , "../static" , file ) , "utf8" ) + "\nglobalThis." + name + " = " + name + ";" , page , { filename: file } );
 run( "vendor/qrcode.js" , "qrcode" );
+run( "js/checkin/logo.js" , "CheckinLogo" );
 run( "js/checkin/rules.js" , "CheckinRules" );
 run( "js/checkin/phone_code.js" , "PhoneCode" );
 run( "js/checkin/pass.js" , "CheckinPass" );

@@ -7,17 +7,38 @@ const CheckinTag = {
   // Points, 72 to an inch.
   INCH: 72,
   FONT: "'Comic Neue', 'Noto Sans', system-ui, sans-serif",
-  // Shares of the smaller side, and of the room inside the margins.
-  MARGIN: 0.06,
-  LOGO: 0.3,
-  LOGO_GAP: 0.04,
-  CODE: 0.24,
-  EXTRA: 0.28,
-  // Of the room for a line, how much its letters take: accents and tails stay
-  // inside.
-  LINE: 0.85,
-  // From the middle of a line down to where its letters stand.
+  // The layout, in inches of a tag that reads 4 wide and 2.25 high. On any other
+  // size it is scaled to fit, in the middle. The name is over the band, which
+  // holds the logo, the pickup code or both.
+  WIDTH: 4,
+  HEIGHT: 2.25,
+  MARGIN: 0.1,
+  // The largest a name gets, 40 points.
+  MAIN: 40 / 72,
+  // The most the smaller text is of the name over it.
+  EXTRA: 0.4,
+  // Where letters stand is half their size below the first, for a name alone, and
+  // half above the others, for a name with smaller text under it.
+  ALONE_AT: 0.4625,
+  MAIN_AT: 0.84375,
+  EXTRA_AT: 1.09375,
+  // The middle and the size of the band, and of the logo in it.
+  BAND_AT: 1.575,
+  LOGO_AT: 2.05,
+  LOGO_WIDTH: 1.875,
+  LOGO_HEIGHT: 0.975,
+  // With both, the logo is in the middle of the left half, the code of the right.
+  LEFT_AT: 1.05,
+  RIGHT_AT: 2.95,
+  HALF: 1.85,
+  // Without a band the names have its room as well, and can be this much larger.
+  NO_BAND: 2,
+  // Of the band's height, how much the code's letters take, and from its middle
+  // down to where they stand.
+  CODE: 0.85,
   BASE: 0.28,
+  // How much of a size a capital letter is high.
+  CAPITAL: 0.7,
 
   // How wide text is at a size of 1.
   measure( text ) {
@@ -29,42 +50,33 @@ const CheckinTag = {
   // The font has to be there before anything is measured.
   ready() { return document.fonts.load( "20px 'Comic Neue'" ).catch( () => [] ); },
 
-  // The two halves of a list of names, as even as can be, or null for one name.
-  halves( text , measure ) {
-    const names = text.split( ", " );
-    const ways = names.slice( 1 ).map( ( _ , at ) => [ names.slice( 0 , at + 1 ).join( ", " ) + "," , names.slice( at + 1 ).join( ", " ) ] );
-    const wide = ( lines ) => Math.max( ...lines.map( measure ) );
-    return ways.reduce( ( best , each ) => ( best && wide( best ) <= wide( each ) ? best : each ) , null );
-  },
-
   // Where everything goes: { width , height , lines: [ { text , size , x , y } ] ,
   // logo: { x , y , width , height } | null }. A size is in inches.
   layout( { main , extra = "" , code = "" } , { width , height , logo } , measure ) {
-    const margin = Math.min( width , height ) * this.MARGIN;
-    const wide = width - 2 * margin , high = height - 2 * margin;
+    const scale = Math.min( width / this.WIDTH , height / this.HEIGHT );
+    const left = ( width - this.WIDTH * scale ) / 2 , top = ( height - this.HEIGHT * scale ) / 2;
+    const wide = width - 2 * this.MARGIN * scale;
+    const fit = ( text , room , most ) => Math.min( most , room / Math.max( measure( text ) , 0.001 ) );
+    const names = scale * ( logo || code ? 1 : this.NO_BAND );
     const lines = [];
-    let bottom = height - margin , picture = null;
-    // Lines in a box of this height that ends at bottom, all in the largest size
-    // that fits.
-    const block = ( texts , room ) => {
-      const each = room / texts.length;
-      const size = Math.min( each * this.LINE , ...texts.map( ( text ) => wide / Math.max( measure( text ) , 0.001 ) ) );
-      texts.forEach( ( text , at ) => lines.push( { text: text , size: size , x: width / 2 , y: bottom - room + each * ( at + 0.5 ) + size * this.BASE } ) );
-      bottom -= room;
-      return size;
-    };
-    if ( logo ) {
-      picture = { x: margin , y: bottom - high * this.LOGO , width: wide , height: high * this.LOGO };
-      bottom -= high * ( this.LOGO + this.LOGO_GAP );
-    }
-    if ( code ) block( [ code ] , high * this.CODE );
+    const size = fit( main , wide , this.MAIN * names );
+    if ( main ) lines.push( { text: main , size: size , x: width / 2 , y: top + ( extra ? this.MAIN_AT * names - size / 2 : this.ALONE_AT * names + size / 2 ) } );
     if ( extra ) {
-      const room = ( bottom - margin ) * this.EXTRA;
-      const two = this.halves( extra , measure );
-      const one = wide / measure( extra ) , split = two ? Math.min( room / 2 * this.LINE , ...two.map( ( text ) => wide / measure( text ) ) ) : 0;
-      block( split > one ? two : [ extra ] , room );
+      const small = fit( extra , wide , size * this.EXTRA );
+      lines.push( { text: extra , size: small , x: width / 2 , y: top + this.EXTRA_AT * names - small / 2 } );
     }
-    if ( main ) block( [ main ] , bottom - margin );
+    // Without a band they go in the middle.
+    if ( !logo && !code && lines.length ) {
+      const down = height / 2 - ( lines[ 0 ].y - lines[ 0 ].size * this.CAPITAL + lines.at( -1 ).y ) / 2;
+      lines.forEach( ( line ) => { line.y += down; } );
+    }
+    const both = Boolean( logo && code );
+    const picture_wide = ( both ? this.HALF : this.LOGO_WIDTH ) * scale;
+    const picture = logo ? { x: left + ( both ? this.LEFT_AT : this.LOGO_AT ) * scale - picture_wide / 2 , y: top + ( this.BAND_AT - this.LOGO_HEIGHT / 2 ) * scale , width: picture_wide , height: this.LOGO_HEIGHT * scale } : null;
+    if ( code ) {
+      const large = fit( code , both ? this.HALF * scale : wide , this.LOGO_HEIGHT * this.CODE * scale );
+      lines.push( { text: code , size: large , x: both ? left + this.RIGHT_AT * scale : width / 2 , y: top + this.BAND_AT * scale + large * this.BASE } );
+    }
     return { width: width , height: height , lines: lines , logo: picture };
   },
 

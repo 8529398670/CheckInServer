@@ -302,14 +302,14 @@ printing:
   # false leaves printing to the print helper, or to the browser.
   enabled: true                    # [live]
 
-# Syncing with the hosted app: the same program, on a server. An admin switches
-# it on the Sync screen, where the hosted app's access key goes too.
+# Syncing with the hosted app: the same program, on a server. An admin enters its
+# address and access key on the Sync screen. Until then nothing is contacted.
 sync:
-  # false is offline mode: this program contacts no other server. Nothing is
+  # true syncs every minute once there is an address and a key. false is offline mode: this program contacts no other server. Nothing is
   # synced, no webhook is sent and no second backup copy is made. Records are
   # saved here either way, and switching sync on sends everything so far. It
   # says nothing in the container, which is the hosted app itself.
-  enabled: false                   # [live]
+  enabled: true                    # [live]
   # The hosted app's private address, as a bare origin
   # (https://app.example.com).
   address: ""                      # [live]

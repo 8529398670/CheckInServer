@@ -6,8 +6,8 @@ import (
 	image "image"
 	color "image/color"
 	png "image/png"
+	math "math"
 	slices "slices"
-	strings "strings"
 	testing "testing"
 )
 
@@ -49,10 +49,11 @@ func TestReadLogo( t *testing.T ) {
 // The same numbers as tag.js gives (scripts/check_rules.js).
 func TestLayout( t *testing.T ) {
 	measure := func( text string ) float64 { return float64( len( []rune( text ) ) ) * 0.5 }
-	lines , _ := layout( Tag{ Main: "Lee" , Extra: "Ana, Ben, Christopher, Dee" } , 2.25 , 4 , false , measure )
-	texts := []string{}
-	for _ , each := range lines { texts = append( texts , each.text ) }
-	if got := strings.Join( texts , "|" ); got != "Ana, Ben,|Christopher, Dee|Lee" { t.Error( got ) }
+	near := func( got float64 , want float64 ) bool { return math.Abs( got - want ) < 1e-9 }
+	alone , logo := layout( Tag{ Main: "Ana" } , 4 , 2.25 , true , measure )
+	if len( alone ) != 1 || near( alone[ 0 ].size * 72 , 40 ) == false || near( alone[ 0 ].y , 0.4625 + 20.0 / 72 ) == false || near( logo.x , 1.1125 ) == false || near( logo.y , 1.0875 ) == false { t.Errorf( "a child's: %v %v" , alone , logo ) }
+	under , _ := layout( Tag{ Main: "Ann and Bob Lee" , Extra: "Ana , Ben" } , 4 , 2.25 , true , measure )
+	if len( under ) != 2 || near( under[ 0 ].size , 3.8 / 7.5 ) == false || near( under[ 1 ].size , under[ 0 ].size * 0.4 ) == false || near( under[ 1 ].y , 1.09375 - under[ 1 ].size / 2 ) == false { t.Errorf( "the parents': %v" , under ) }
 	for _ , size := range [][2]float64{ { 4 , 2.25 } , { 2.25 , 4 } , { 3.5 , 1.1 } , { 0.5 , 0.5 } } {
 		for _ , each := range []Tag{ { Main: "Al" } , { Main: "Wolfeschlegelsteinhausen" , Extra: "Ana, Ben" , Code: "CDFG" } } {
 			lines , _ := layout( each , size[ 0 ] , size[ 1 ] , true , measure )
@@ -78,10 +79,10 @@ func TestDots( t *testing.T ) {
 	logo , _ := ReadLogo( halfLogo( t ) )
 	for _ , dots := range []float64{ 203 , 300 } {
 		for rotation , black := range map[int]func( image.Rectangle ) bool{
-			0: func( at image.Rectangle ) bool { return at.Max.X <= int( 1.13 * dots ) + 1 && at.Min.Y > int( 2 * dots ) },
-			90: func( at image.Rectangle ) bool { return at.Min.Y >= int( 1.99 * dots ) && at.Min.X > int( 1.2 * dots ) },
-			180: func( at image.Rectangle ) bool { return at.Min.X >= int( 1.12 * dots ) - 1 && at.Max.Y < int( 2 * dots ) },
-			270: func( at image.Rectangle ) bool { return at.Max.Y <= int( 2.01 * dots ) && at.Max.X < int( 1.1 * dots ) },
+			0: func( at image.Rectangle ) bool { return at.Max.X <= int( 1.154 * dots ) + 1 && at.Min.Y > int( 1.95 * dots ) },
+			90: func( at image.Rectangle ) bool { return at.Min.Y >= int( 1.94 * dots ) && at.Min.X > int( 1.05 * dots ) },
+			180: func( at image.Rectangle ) bool { return at.Min.X >= int( 1.096 * dots ) - 1 && at.Max.Y < int( 2.05 * dots ) },
+			270: func( at image.Rectangle ) bool { return at.Max.Y <= int( 2.06 * dots ) && at.Max.X < int( 1.2 * dots ) },
 		} {
 			pages := 0
 			err := Dots( Look{ Width: 2.25 , Height: 4 , Rotation: rotation , Logo: logo } , 2.25 , 4 , dots , dots , []Tag{ {} , {} } , func( page *image.Gray ) ( err error ) {

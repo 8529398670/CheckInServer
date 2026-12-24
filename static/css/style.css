@@ -906,7 +906,9 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 @font-face { font-family: "Comic Neue"; font-weight: 400 700; src: url("/vendor/fonts/ComicNeue-Regular.ttf") format("truetype"); }
 
 /* The checkin: its screens show once it is unlocked (checkin/checkin.js). */
-html:not([data-checkin-open]) .view[data-checkin] { display: none !important; }
+html:not([data-checkin-open]) .view[data-checkin]:not([data-connecting]) { display: none !important; }
+/* Connecting before there is a key: how it stands, and the form. */
+#sync-panel[data-connecting] > #sync-hosted-card ~ * { display: none !important; }
 .checkin-gate { max-width: 30rem; margin-inline: auto; }
 .checkin-pin { max-width: 10rem; letter-spacing: 0.4em; }
 /* Entering the PIN is the field, its show button and Unlock, on one line. */

@@ -91,6 +91,13 @@ func ( icons *Icons ) current() ( result map[ string ]file ) {
 	return
 }
 
+// Bodies is what Build makes, as bytes, for the public website.
+func Bodies( brand Brand , own []byte ) ( result map[ string ][]byte ) {
+	result = map[ string ][]byte{}
+	for path , each := range Build( brand , own ) { result[ path ] = each.body }
+	return
+}
+
 // Build makes every file. own is static/icon.png's bytes, or nil for the
 // monogram; a PNG that does not decode is ignored.
 func Build( brand Brand , own []byte ) ( result map[ string ]file ) {

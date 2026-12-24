@@ -11,8 +11,8 @@ The hosted app is the same program. Nothing depends on it.
 
 ## Offline mode
 
-`sync.enabled` is false by default. While it is false the program contacts no
-other server: no sync, no webhooks, no remote backup. Changes are still counted
+`sync.enabled` is true by default, without an address, so nothing is synced until
+an admin enters one. While it is false the program contacts no other server: no sync, no webhooks, no remote backup. Changes are still counted
 as not sent, so switching it on later sends them all.
 
 Server-to-server sync is `server/upstream`. It sends sealed records, deletions
@@ -54,8 +54,11 @@ one, so check-out lists every family that has it and never picks one itself.
 
 ## Tags
 
-One for the parent and one per child who is there. Text is turned sideways and
-as large as fits. `server/printing/tag` draws them for a printer and
+One for the parent and one per child who is there. Text is turned sideways.
+The name is over the logo, at most 40 points on a 2.25 x 4 label and smaller when
+it is long, with the children in small text on the parents' tag. A pickup code
+goes beside the logo. The default logo is `static/js/checkin/logo.js`; Check-In
+Settings can replace or remove it. `server/printing/tag` draws them for a printer and
 `static/js/checkin/tag.js` for the screen and the browser's print window: change
 both together. `server/printing` sends to CUPS over IPP on macOS and Linux, and
 through GDI on Windows. The app and the print helper share it.

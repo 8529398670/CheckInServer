@@ -23,6 +23,7 @@ COPY --from=builder /out/site ./bin/site
 COPY static/vendor/bootstrap.min.css static/vendor/bootstrap-icons.min.css static/vendor/qrcode.js ./static/vendor/
 COPY static/vendor/fonts/bootstrap-icons.woff2 ./static/vendor/fonts/
 COPY static/css/style.css ./static/css/
+COPY static/icon.png ./static/
 COPY static/js/dom.js static/js/i18n.js ./static/js/
 COPY static/js/checkin/pieces.js static/js/checkin/phone_code.js static/js/checkin/pass.js static/js/checkin/print_page.js static/js/checkin/family_form.js ./static/js/checkin/
 COPY site/www ./site/www

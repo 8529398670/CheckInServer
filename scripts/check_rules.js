@@ -50,9 +50,9 @@ async function main() {
 
   // ---- tags and visits ----
   const visit = CheckinRules.newVisit( { family_id: "f1" , record: family , ids: [ ana.id , ben.id ] , at: NOW , zone: ZONE , station: "Desk" } );
-  check( "one tag for the parent, one for each child" , same( visit.tags , [ { main: "Testínez" , extra: "Ana, Ben" } , { main: "Ana" , extra: "" } , { main: "Ben" , extra: "" } ] ) , visit.tags );
+  check( "one tag for the parent, one for each child" , same( visit.tags , [ { main: "Mária and Juan Testínez" , extra: "Ana , Ben" } , { main: "Ana" , extra: "" } , { main: "Ben" , extra: "" } ] ) , visit.tags );
   const one = CheckinRules.newVisit( { family_id: "f1" , record: family , ids: [ ben.id ] , at: NOW , zone: ZONE , code: "CDFG" } );
-  check( "only who is here" , same( one.tags , [ { main: "Testínez" , extra: "Ben" } , { main: "Ben" , extra: "" } ] ) && one.children.length === 1 && one.children[ 0 ].out_at === "" && one.day === TODAY && one.code === "CDFG" , one );
+  check( "only who is here" , same( one.tags , [ { main: "Mária and Juan Testínez" , extra: "Ben" } , { main: "Ben" , extra: "" } ] ) && one.children.length === 1 && one.children[ 0 ].out_at === "" && one.day === TODAY && one.code === "CDFG" , one );
   check( "notes are not in a visit" , !JSON.stringify( visit ).includes( "Peanuts" ) );
   check( "nobody is no visit" , refused( () => CheckinRules.newVisit( { family_id: "f1" , record: family , ids: [ "x" ] , at: NOW , zone: ZONE } ) ) === "checkin_no_children" );
   const codes = Array.from( { length: 2000 } , () => CheckinRules.mintCode( () => false ) );
@@ -69,8 +69,11 @@ async function main() {
     const inside = made.lines.every( ( { text , size , x , y } ) => size > 0 && x - measure( text ) * size / 2 > -1e-9 && x + measure( text ) * size / 2 < look.width + 1e-9 && y - size * 0.8 > -1e-9 && y + size * 0.25 < look.height + 1e-9 );
     check( "a tag stays on the label" , inside && Boolean( made.logo ) === Boolean( logo ) , { tag , look , made } );
   }
-  const long = CheckinTag.layout( { main: "Lee" , extra: "Ana, Ben, Christopher, Dee" } , { width: 2.25 , height: 4 } , measure );
-  check( "many names go on two lines" , long.lines.map( ( line ) => line.text ).join( "|" ) === "Ana, Ben,|Christopher, Dee|Lee" , long.lines );
+  const near = ( got , want ) => Math.abs( got - want ) < 1e-9;
+  const alone = CheckinTag.layout( { main: "Ana" } , { width: 4 , height: 2.25 , logo: "x" } , measure );
+  check( "a child's tag" , alone.lines.length === 1 && near( alone.lines[ 0 ].size * 72 , 40 ) && near( alone.lines[ 0 ].y , 0.4625 + 20 / 72 ) && near( alone.logo.x , 1.1125 ) && near( alone.logo.y , 1.0875 ) , alone );
+  const under = CheckinTag.layout( { main: "Ann and Bob Lee" , extra: "Ana , Ben" } , { width: 4 , height: 2.25 , logo: "x" } , measure ).lines;
+  check( "the parents' tag" , under.length === 2 && near( under[ 0 ].size , 3.8 / 7.5 ) && near( under[ 1 ].size , under[ 0 ].size * 0.4 ) && near( under[ 1 ].y , 1.09375 - under[ 1 ].size / 2 ) , under );
   check( "turned, the sides change places" , same( CheckinTag.reading( { width: 2.25 , height: 4 , rotation: "90" } ) , { width: 4 , height: 2.25 } ) && same( CheckinTag.reading( { width: 2.25 , height: 4 , rotation: "180" } ) , { width: 2.25 , height: 4 } ) );
 
   // ---- edits on two computers ----
@@ -115,7 +118,7 @@ async function main() {
 
   // ---- settings ----
   const values = CheckinSettings.values( new Map( [ [ "pickup.mode" , "nonsense" ] , [ "printer.page_width" , 3 ] ] ) );
-  check( "the defaults" , values[ "pickup.mode" ] === "off" && values[ "printer.page_width" ] === 3 && values[ "printer.page_height" ] === 4 && values[ "printer.rotation" ] === "90" && values[ "printer.printer_name" ] === "" && values[ "tag.logo" ] === "" );
+  check( "the defaults" , values[ "pickup.mode" ] === "off" && values[ "printer.page_width" ] === 3 && values[ "printer.page_height" ] === 4 && values[ "printer.rotation" ] === "90" && values[ "printer.printer_name" ] === "" && values[ "tag.logo" ].startsWith( "data:image/png;base64," ) && CheckinSettings.read( "tag.logo" , values[ "tag.logo" ] ) === values[ "tag.logo" ] );
   check( "a setting is checked" , refused( () => CheckinSettings.read( "printer.page_width" , "0.2" ) ) === "checkin_setting_float" && refused( () => CheckinSettings.read( "pickup.mode" , "maybe" ) ) === "checkin_setting_choice" && refused( () => CheckinSettings.read( "tag.logo" , "https://example.org/a.png" ) ) === "checkin_setting_picture" && refused( () => CheckinSettings.read( "time_zone" , "+05:00" ) ) === "checkin_setting_time_zone" && refused( () => CheckinSettings.read( "nothing" , 1 ) ) === "checkin_setting_unknown" );
   check( "only a printer and a name are a computer's own" , CheckinSettings.fields.filter( ( field ) => field.computer ).every( ( field ) => /^(printer|station)\./.test( field.path ) ) && CheckinSettings.ofId( "pickup-mode" ).path === "pickup.mode" && CheckinSettings.ofId( "station-name" ) === null );
 

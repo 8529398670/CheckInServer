@@ -36,18 +36,39 @@ type Look struct {
 	Logo     image.Image
 }
 
-// Shares of the smaller side, and of the room inside the margins.
+// The layout, in inches of a tag that reads 4 wide and 2.25 high. On any other
+// size it is scaled to fit, in the middle. The name is over the band, which holds
+// the logo, the pickup code or both.
 const (
-	marginShare = 0.06
-	logoShare   = 0.3
-	logoGap     = 0.04
-	codeShare   = 0.24
-	extraShare  = 0.28
-	// Of the room for a line, how much its letters take: accents and tails
-	// stay inside.
-	lineShare = 0.85
-	// From the middle of a line down to where its letters stand.
+	baseWidth  = 4.0
+	baseHeight = 2.25
+	sideMargin = 0.1
+	// The largest a name gets, 40 points.
+	mainSize = 40.0 / pointsPerInch
+	// The most the smaller text is of the name over it.
+	extraShare = 0.4
+	// Where letters stand is half their size below the first, for a name alone,
+	// and half above the others, for a name with smaller text under it.
+	aloneAt = 0.4625
+	mainAt  = 0.84375
+	extraAt = 1.09375
+	// The middle and the size of the band, and of the logo in it.
+	bandAt     = 1.575
+	logoAt     = 2.05
+	logoWidth  = 1.875
+	logoHeight = 0.975
+	// With both, the logo is in the middle of the left half, the code of the right.
+	leftAt    = 1.05
+	rightAt   = 2.95
+	halfWidth = 1.85
+	// Without a band the names have its room as well, and can be this much larger.
+	noBandScale = 2.0
+	// Of the band's height, how much the code's letters take, and from its middle
+	// down to where they stand.
+	codeShare = 0.85
 	baseShare = 0.28
+	// How much of a size a capital letter is high.
+	capShare = 0.7
 )
 
 // A logo this large is more than any label shows.
@@ -104,51 +125,40 @@ func ( look Look ) reading() ( width float64 , height float64 ) {
 	return
 }
 
-// halves splits a list of names into two lines as even as can be, or answers
-// nil for one name.
-func halves( text string , measure func( string ) float64 ) ( best []string ) {
-	names := strings.Split( text , ", " )
-	wide := func( lines []string ) float64 { return math.Max( measure( lines[ 0 ] ) , measure( lines[ 1 ] ) ) }
-	for at := 1; at < len( names ); at++ {
-		each := []string{ strings.Join( names[ :at ] , ", " ) + "," , strings.Join( names[ at: ] , ", " ) }
-		if best == nil || wide( each ) < wide( best ) { best = each }
-	}
-	return
-}
-
 // layout is where everything goes on a tag of width by height. measure answers
 // how wide text is at a size of 1.
 func layout( tag Tag , width float64 , height float64 , logo bool , measure func( string ) float64 ) ( lines []words , picture box ) {
-	margin := math.Min( width , height ) * marginShare
-	wide , high := width - 2 * margin , height - 2 * margin
-	bottom := height - margin
-	// Lines in a box of this height that ends at bottom, all in the largest
-	// size that fits.
-	block := func( texts []string , room float64 ) {
-		each := room / float64( len( texts ) )
-		size := each * lineShare
-		for _ , text := range texts { size = math.Min( size , wide / math.Max( measure( text ) , 0.001 ) ) }
-		for at , text := range texts {
-			lines = append( lines , words{ text: text , size: size , x: width / 2 , y: bottom - room + each * ( float64( at ) + 0.5 ) + size * baseShare } )
-		}
-		bottom -= room
+	scale := math.Min( width / baseWidth , height / baseHeight )
+	left , top := ( width - baseWidth * scale ) / 2 , ( height - baseHeight * scale ) / 2
+	wide := width - 2 * sideMargin * scale
+	fit := func( text string , room float64 , most float64 ) float64 { return math.Min( most , room / math.Max( measure( text ) , 0.001 ) ) }
+	names := scale
+	if logo == false && tag.Code == "" { names *= noBandScale }
+	main := fit( tag.Main , wide , mainSize * names )
+	switch {
+	case tag.Main != "" && tag.Extra == "":
+		lines = append( lines , words{ text: tag.Main , size: main , x: width / 2 , y: top + aloneAt * names + main / 2 } )
+	case tag.Extra != "":
+		extra := fit( tag.Extra , wide , main * extraShare )
+		if tag.Main != "" { lines = append( lines , words{ text: tag.Main , size: main , x: width / 2 , y: top + mainAt * names - main / 2 } ) }
+		lines = append( lines , words{ text: tag.Extra , size: extra , x: width / 2 , y: top + extraAt * names - extra / 2 } )
 	}
-	if logo {
-		picture = box{ x: margin , y: bottom - high * logoShare , width: wide , height: high * logoShare }
-		bottom -= high * ( logoShare + logoGap )
+	// Without a band they go in the middle.
+	if logo == false && tag.Code == "" && len( lines ) > 0 {
+		first , last := lines[ 0 ] , lines[ len( lines ) - 1 ]
+		down := height / 2 - ( first.y - first.size * capShare + last.y ) / 2
+		for at := range lines { lines[ at ].y += down }
 	}
-	if tag.Code != "" { block( []string{ tag.Code } , high * codeShare ) }
-	if tag.Extra != "" {
-		room := ( bottom - margin ) * extraShare
-		texts := []string{ tag.Extra }
-		if two := halves( tag.Extra , measure ); two != nil {
-			split := room / 2 * lineShare
-			for _ , text := range two { split = math.Min( split , wide / math.Max( measure( text ) , 0.001 ) ) }
-			if split > wide / math.Max( measure( tag.Extra ) , 0.001 ) { texts = two }
-		}
-		block( texts , room )
+	logo_at , logo_wide , code_at , code_wide := left + logoAt * scale , logoWidth * scale , width / 2 , wide
+	if logo && tag.Code != "" {
+		logo_at , logo_wide = left + leftAt * scale , halfWidth * scale
+		code_at , code_wide = left + rightAt * scale , halfWidth * scale
 	}
-	if tag.Main != "" { block( []string{ tag.Main } , bottom - margin ) }
+	if logo { picture = box{ x: logo_at - logo_wide / 2 , y: top + ( bandAt - logoHeight / 2 ) * scale , width: logo_wide , height: logoHeight * scale } }
+	if tag.Code != "" {
+		size := fit( tag.Code , code_wide , logoHeight * codeShare * scale )
+		lines = append( lines , words{ text: tag.Code , size: size , x: code_at , y: top + bandAt * scale + size * baseShare } )
+	}
 	return
 }
 

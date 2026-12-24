@@ -87,7 +87,7 @@ const Checkin = {
     Dom.get( "checkin-repin" ).addEventListener( "click" , () => this.become( "new_pin" ) );
     Dom.get( "checkin-lock" ).addEventListener( "click" , () => this.onLock() );
     Dom.onPress( Dom.get( "sync-now" ) , async () => {
-      await this.store.sync.sync();
+      if ( this.store ) await this.store.sync.sync();
       if ( CheckinHosted.on ) await Api.runCheckinSync();
     } );
     Dom.onPress( Dom.get( "checkin-new-pin" ) , () => this.onChangePin() );
@@ -452,6 +452,7 @@ const Checkin = {
     Dom.text( Dom.get( "checkin-setup-state" ) , state.replace( "{date}" , ready ? new Date( key_since ).toLocaleDateString() : "" ) );
     const made = Boolean( this.made );
     Dom.show( Dom.get( "checkin-setup-create" ) , !ready && !made );
+    Dom.show( Dom.get( "checkin-setup-connect" ) , CheckinHosted.local );
     Dom.show( Dom.get( "checkin-setup-replace" ) , ready && !made );
     Dom.show( Dom.get( "checkin-made" ) , made );
     Dom.text( Dom.get( "checkin-made-key" ) , made ? this.made.token : "" );
@@ -554,7 +555,9 @@ const Checkin = {
     if ( !this.on ) return;
     const open = this.state === "open";
     document.documentElement.toggleAttribute( "data-checkin-open" , open );
-    Dom.show( Dom.get( "checkin-gate" ) , !open && this.state !== "loading" && ( Nav.current() === "sync" || CheckinScreens.has( Nav.current() ) ) );
+    const connecting = this.connecting();
+    Dom.get( "sync-panel" ).toggleAttribute( "data-connecting" , connecting );
+    Dom.show( Dom.get( "checkin-gate" ) , !open && this.state !== "loading" && ( ( Nav.current() === "sync" && !connecting ) || CheckinScreens.has( Nav.current() ) ) );
     Dom.show( Dom.get( "checkin-bar" ) , true );
     const lock = Dom.get( "checkin-lock" );
     const press = I18n.get( open ? "checkin.lock_open" : "checkin.lock_locked" );
@@ -581,6 +584,12 @@ const Checkin = {
     this.paintStatus();
   },
 
+  // Before there is a key, an admin can still reach the Sync screen: connected
+  // first, this computer takes the hosted app's key.
+  connecting() {
+    return this.state === "no_key" && Boolean( this.setup ) && !this.setup.ready && CheckinHosted.local && App.isAdmin( this.me );
+  },
+
   // One word for how things stand, for the top bar and the Sync screen.
   standing() {
     if ( this.state !== "open" || !this.settled ) return this.state === "open" ? "syncing" : "locked";
@@ -595,12 +604,13 @@ const Checkin = {
   // The same, with how this computer stands with the hosted app: a record saved
   // here is safe, but not there yet.
   overall() {
+    if ( this.connecting() ) return CheckinHosted.standing();
     const standing = this.standing();
     return standing === "synced" ? CheckinHosted.standing() || standing : standing;
   },
 
   icons: {
-    offline_mode: "bi-pc-display",
+    offline_mode: "bi-pc-display", unconnected: "bi-pc-display",
     locked: "bi-dash-circle", syncing: "bi-arrow-repeat", synced: "bi-cloud-check",
     offline: "bi-cloud-slash", problem: "bi-exclamation-triangle",
   },
@@ -618,9 +628,9 @@ const Checkin = {
     const when = I18n.get( last ? "checkin.last_sync" : "checkin.never_synced" ).replace( "{when}" , last ? Dom.ago( new Date( last ) ) : "" );
     Dom.text( Dom.get( "checkin-last" ) , this.state === "open" ? when : "" );
     Dom.text( Dom.get( "sync-state" ) , word );
-    Dom.text( Dom.get( "sync-last" ) , standing === "offline_mode" ? I18n.get( "checkin.offline_mode_body" ) : when );
-    Dom.show( Dom.get( "sync-now" ) , standing !== "offline_mode" );
-    const unsent = CheckinHosted.on ? CheckinHosted.now.unsent : 0;
+    Dom.text( Dom.get( "sync-last" ) , [ "offline_mode" , "unconnected" ].includes( standing ) ? I18n.get( "checkin." + standing + "_body" ) : when );
+    Dom.show( Dom.get( "sync-now" ) , ![ "offline_mode" , "unconnected" ].includes( standing ) );
+    const unsent = CheckinHosted.on && !CheckinHosted.unconnected ? CheckinHosted.now.unsent : 0;
     Dom.show( Dom.get( "sync-unsent" ) , unsent > 0 );
     Dom.text( Dom.get( "sync-unsent" ) , I18n.get( "checkin.hosted_unsent" ).replace( "{count}" , unsent ) );
     const problem = this.settled && this.settled.error || CheckinHosted.on && CheckinHosted.now.problem;

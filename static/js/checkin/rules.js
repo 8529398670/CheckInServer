@@ -240,13 +240,6 @@ const CheckinRules = {
     return this.full( one ) + " & " + this.full( two );
   },
 
-  // What the parent's tag says: "Lopez".
-  familyName( record ) {
-    const [ one ] = this.parents( record );
-    const named = one || record.children[ 0 ];
-    return named ? named.last_name || named.first_name : "";
-  },
-
   // The children's first names: "Ana, Ben".
   names( children ) { return children.map( ( each ) => each.first_name ).filter( Boolean ).join( ", " ); },
 
@@ -418,11 +411,11 @@ const CheckinRules = {
     return Date.parse( a.data.at ) - Date.parse( b.data.at ) || CheckinText.order( a.id , b.id );
   },
 
-  // What is printed: a tag for the parent, with the children under the family's
-  // name, then one for each child.
+  // What is printed: a tag for the parents, "Ann and Bob Lee" with the children
+  // under it, then one for each child.
   tags( record , children ) {
     return [
-      { main: this.familyName( record ) , extra: this.names( children ) },
+      { main: this.name( record ).replace( " & " , " and " ) , extra: children.map( ( each ) => each.first_name ).filter( Boolean ).join( " , " ) },
       ...children.map( ( each ) => ( { main: each.first_name || each.last_name , extra: "" } ) ),
     ];
   },
@@ -494,7 +487,7 @@ const CheckinSettings = {
     // the Here now screen, where the children are checked out by it.
     { path: "pickup.mode" , section: "pickup" , kind: "choice" , cards: true , def: "off" , choices: [ "off" , "code" , "code_checkout" ] },
     // A PNG as a data: address, or "" for tags without one.
-    { path: "tag.logo" , section: "tag" , kind: "picture" , def: "" , problem: "checkin_setting_picture" , check: ( text ) => text === "" || ( text.length <= CheckinSettings.PICTURE_MAX && /^data:image\/png;base64,[A-Za-z0-9+\/]+=*$/.test( text ) ) },
+    { path: "tag.logo" , section: "tag" , kind: "picture" , def: CheckinLogo , problem: "checkin_setting_picture" , check: ( text ) => text === "" || ( text.length <= CheckinSettings.PICTURE_MAX && /^data:image\/png;base64,[A-Za-z0-9+\/]+=*$/.test( text ) ) },
     { path: "site.public_url" , section: "site" , kind: "text" , def: "" , problem: "checkin_setting_site" , check: ( text ) => text === "" || /^https?:\/\/[^\s\/]+$/.test( text ) },
     { path: "printer.printer_name" , section: "computer" , kind: "text" , computer: true , def: "" },
     { path: "printer.speed" , section: "computer" , kind: "int" , computer: true , def: 2 , low: 1 , high: 20 },

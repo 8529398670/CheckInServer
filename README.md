@@ -10,9 +10,9 @@ own records and prints the tags. It needs no internet.
 - Pickup codes, and checking children out again, can be switched on.
 - Family records are encrypted in the browser. The server stores them and
   cannot read them.
-- Offline mode is the default. An admin can switch on syncing with a hosted
-  copy of the same app, which sends everything saved so far and then keeps both
-  up to date.
+- It works without a hosted copy. Once an admin enters the address and access key
+  of one, everything saved so far is sent and both stay up to date. Offline mode
+  switches that off.
 - An optional public website lets families sign up before they come.
 
 [INSTALL.md](INSTALL.md) covers setting it up. [PLAN.md](PLAN.md) covers why it

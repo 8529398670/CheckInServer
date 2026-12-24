@@ -121,6 +121,12 @@ func TestSyncOfflineMode( t *testing.T ) {
 	t.Parallel()
 	pair := newSyncPair( t )
 	pair.setUp( t , pair.here )
+	// On with no address, as a new install is: silence, and no problem.
+	address := pair.here.cfg.Sync.Address
+	pair.here.cfg.Sync.Enabled , pair.here.cfg.Sync.Address = true , ""
+	pair.syncer.Run()
+	if _ , fresh := pair.desk.do( t , http.MethodGet , "/api/checkin/sync" , nil ); pair.requests != 0 || fresh[ "mode" ] != "on" || fresh[ "has_key" ] != false || fresh[ "problem" ] != "" { t.Errorf( "not connected yet: %d requests, %v" , pair.requests , fresh ) }
+	pair.here.cfg.Sync.Enabled , pair.here.cfg.Sync.Address = false , address
 	pair.save( t , pair.desk , pair.checkin.set( "families" , "a" , 0 ) , pair.checkin.set( "families" , "b" , 0 ) , pair.checkin.set( "visits" , "v" , 0 ) , pair.checkin.set( "settings" , "s" , 0 ) )
 	pair.save( t , pair.desk , remove( "families" , "b" , nil ) )
 	pair.save( t , pair.desk , pair.checkin.set( "families" , "a" , versionAt( t , pair.here.store , "families" , "a" ) ) )

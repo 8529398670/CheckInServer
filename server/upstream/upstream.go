@@ -1,6 +1,7 @@
 // Package upstream syncs this app with the hosted one: what changed here is
 // sent, and what changed there is brought in. models/upstream.go keeps how far
-// the two agree. While sync.enabled is off, nothing here contacts anything.
+// the two agree. While sync.enabled is off, or has no
+// address yet, nothing here contacts anything.
 //
 // The records are sealed in the browser. Both apps hold the same ciphertext
 // under the same keys, and neither can open it, so a record changed in both
@@ -84,6 +85,11 @@ func Check( ctx context.Context , address string , token string ) ( err error ) 
 func ( syncer *Syncer ) Run() ( note string , err error ) {
 	if syncer.settings.Get().Sync.Enabled == false {
 		note = "offline mode"
+		return
+	}
+	// On, as a new install is, with nowhere to sync to yet: not a problem.
+	if syncer.settings.Get().Sync.Address == "" {
+		note = "not connected to a hosted app yet"
 		return
 	}
 	syncer.running.Lock()

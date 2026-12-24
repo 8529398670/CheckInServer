@@ -104,9 +104,12 @@ func newSite( settings Settings , root string ) ( made *site , err error ) {
 		made.files[ "/logo" ] = newFile( kind , logo )
 		shown = `<img src="/logo" alt="` + html.EscapeString( look.Name ) + `">`
 	}
-	made.files[ "/icon.svg" ] = newFile( "image/svg+xml" , look.SVG() )
-	made.files[ "/icon.png" ] = newFile( "image/png" , brand.PNG( look.Picture( 512 , true ) ) )
-	made.files[ "/touch-icon.png" ] = newFile( "image/png" , brand.PNG( look.Picture( 180 , false ) ) )
+	// The app's own icon, or the letters without one.
+	icon , _ := os.ReadFile( filepath.Join( root , "static" , brand.OwnIcon ) )
+	icons := brand.Bodies( look , icon )
+	made.files[ "/icon.svg" ] = newFile( "image/svg+xml" , icons[ "/icon.svg" ] )
+	made.files[ "/icon.png" ] = newFile( "image/png" , icons[ "/icon-512.png" ] )
+	made.files[ "/touch-icon.png" ] = newFile( "image/png" , icons[ "/apple-touch-icon.png" ] )
 	made.files[ "/site/brand.css" ] = newFile( "text/css; charset=utf-8" , brandCSS( look ) )
 	manifest , err := json.Marshal( map[string]any{
 		"name": look.Name , "short_name": look.Name , "start_url": "/" , "display": "standalone" , "background_color": "#ffffff" , "theme_color": look.Accent,

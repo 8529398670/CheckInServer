@@ -9,6 +9,7 @@ const root = path.join( __dirname , ".." , "static" );
 
 // The scripts with nothing but rules in them, in the order they load.
 const RULES = [
+  [ "js/checkin/logo.js" , "CheckinLogo" ],
   [ "js/checkin/rules.js" , "CheckinDays" , "CheckinText" , "CheckinRules" , "CheckinSettings" ],
   [ "js/checkin/search.js" , "CheckinIndex" ],
   [ "js/checkin/export.js" , "CheckinExport" ],
