@@ -671,7 +671,9 @@ const Checkin = {
       if ( this.store === store ) App.showError( Dom.worded( error ) );
       return;
     }
-    CheckinPass.use( CheckinLook.of( this.desk.index.values ) );
+    const look = CheckinLook.of( this.desk.index.values );
+    CheckinPass.use( look );
+    Qr.keep( look );
     if ( this.ready ) {
       CheckinScreens.refresh();
     } else {

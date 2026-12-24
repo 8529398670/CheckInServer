@@ -32,28 +32,28 @@ const CheckinPass = {
   // ---- the QR code ----------------------------------------------------------
 
   // A long one corrects fewer errors, which keeps its dots large enough to scan.
-  // Not with an icon or a picture of their own in the middle: with "M", zbar reads
-  // no long code with the icon, whatever its size.
-  level( data , { center } = this.look || CheckinLook.DEFAULT ) { return data.length > 64 && ![ "icon" , "picture" ].includes( center ) ? "M" : "Q"; },
+  level( data ) { return data.length > 64 ? "M" : "Q"; },
 
   // The code's squares, from vendor/qrcode.js. A secret is in letters a QR code
   // packs tighter, which it only does for a whole text, so the parts are told
   // apart here.
   //
-  // Never version 7: the picture covers the mark in its middle, and some scanners
-  // then cannot read it.
-  layout( data , look ) {
+  // Versions 7 to 13 and 21 to 27 have a mark for scanners in the very middle,
+  // where a picture would cover it, and zbar then cannot read many of them. With
+  // a picture the next version without one is used.
+  layout( data , { center } = this.look || CheckinLook.DEFAULT ) {
     const whole = /^\d+$/.test( data ) ? "Numeric" : /^[0-9A-Z $%*+\-.\/:]+$/.test( data ) ? "Alphanumeric" : "Byte";
     const [ , front , secret ] = /^([^#a-z]+)#(\.[A-Z2-7]{26})$/.exec( data ) || [];
     const parts = secret ? [ [ front , "Alphanumeric" ] , [ "#" , "Byte" ] , [ secret , "Alphanumeric" ] ] : [ [ data , whole ] ];
     const drawn = ( version ) => {
-      const made = qrcode( version , this.level( data , look ) );
+      const made = qrcode( version , this.level( data ) );
       parts.forEach( ( [ text , mode ] ) => made.addData( text , mode ) );
       made.make();
       return made;
     };
-    const smallest = drawn( 0 );
-    return smallest.getModuleCount() === 45 ? drawn( 8 ) : smallest;
+    const smallest = drawn( 0 ) , version = ( smallest.getModuleCount() - 17 ) / 4;
+    const clear = version >= 7 && version <= 13 ? 14 : version >= 21 && version <= 27 ? 28 : version;
+    return center === "none" || clear === version ? smallest : drawn( clear );
   },
 
   // The look of every code here, from CheckinLook.load, and when it is there:
@@ -80,7 +80,7 @@ const CheckinPass = {
     const context = canvas.getContext( "2d" );
     context.fillStyle = "#ffffff";
     context.fillRect( 0 , 0 , canvas.width , canvas.height );
-    CheckinLook.draw( context , made , this.level( data , look ) , look , 4 * dot , dot );
+    CheckinLook.draw( context , made , this.level( data ) , look , 4 * dot , dot );
     return canvas;
   },
 
