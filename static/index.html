@@ -594,33 +594,6 @@
                   </div>
                 </form>
               </details>
-              <details id="checkin-settings-site" class="card card-collapse" data-settings="site">
-                <summary class="card-header">
-                  <h3 class="card-title" data-i18n="checkin.section_site"></h3>
-                  <span class="badge text-bg-warning" data-i18n="checkin.settings_unsaved" data-unsaved hidden></span>
-                </summary>
-                <form class="card-body" autocomplete="off" novalidate>
-                  <div class="row g-3 mb-3" data-fields></div>
-                  <div class="row-actions">
-                    <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
-                  </div>
-                </form>
-              </details>
-              <details id="website-key-card" class="card card-collapse" hidden>
-                <summary class="card-header">
-                  <h3 class="card-title" data-i18n="checkin.website_key_heading"></h3>
-                  <span id="website-key-wanted" class="badge text-bg-warning" data-i18n="checkin.website_key_wanted" hidden></span>
-                </summary>
-                <div class="card-body">
-                  <p class="text-body-secondary" data-i18n="checkin.website_key_body"></p>
-                  <p id="website-key-state" class="mb-0" role="status"></p>
-                  <form id="website-key-form" class="mt-3" hidden>
-                    <label class="form-label" for="website-key-private" data-i18n="checkin.website_key_paste"></label>
-                    <input id="website-key-private" class="form-control mb-2" name="private" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" data-secret required />
-                    <button type="submit" class="btn btn-primary" data-i18n="checkin.website_key_save" data-write></button>
-                  </form>
-                </div>
-              </details>
             </div>
             <div class="col-lg-6 vstack gap-3">
               <details id="checkin-settings-computer" class="card card-collapse" data-settings="computer">
@@ -1712,6 +1685,41 @@
         <section class="view" data-view="settings" data-path="/admin/settings" id="settings-panel" hidden>
           <h2 class="view-title" data-i18n="settings.heading"></h2>
           <p class="view-description" data-i18n="settings.description"></p>
+          <!-- Kept with the sealed records, not in config.yaml, so they need the
+               app unlocked. See CheckinWebsiteScreen in checkin_settings.js. -->
+          <div id="settings-website" class="vstack gap-3 mb-3" data-no-track hidden>
+            <p class="small text-body-secondary mb-0" data-i18n="checkin.website_settings_note"></p>
+            <p class="alert alert-secondary mb-0" data-checkin-locked data-i18n="checkin.website_settings_locked"></p>
+            <div class="vstack gap-3" data-checkin-part>
+              <details id="checkin-settings-site" class="card card-collapse" data-settings="site">
+                <summary class="card-header">
+                  <h3 class="card-title" data-i18n="checkin.section_site"></h3>
+                  <span class="badge text-bg-warning" data-i18n="checkin.settings_unsaved" data-unsaved hidden></span>
+                </summary>
+                <form class="card-body" autocomplete="off" novalidate>
+                  <div class="row g-3 mb-3" data-fields></div>
+                  <div class="row-actions">
+                    <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
+                  </div>
+                </form>
+              </details>
+              <details id="website-key-card" class="card card-collapse">
+                <summary class="card-header">
+                  <h3 class="card-title" data-i18n="checkin.website_key_heading"></h3>
+                  <span id="website-key-wanted" class="badge text-bg-warning" data-i18n="checkin.website_key_wanted" hidden></span>
+                </summary>
+                <div class="card-body">
+                  <p class="text-body-secondary" data-i18n="checkin.website_key_body"></p>
+                  <p id="website-key-state" class="mb-0" role="status"></p>
+                  <form id="website-key-form" class="mt-3" hidden>
+                    <label class="form-label" for="website-key-private" data-i18n="checkin.website_key_paste"></label>
+                    <input id="website-key-private" class="form-control mb-2" name="private" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" data-secret required />
+                    <button type="submit" class="btn btn-primary" data-i18n="checkin.website_key_save" data-write></button>
+                  </form>
+                </div>
+              </details>
+            </div>
+          </div>
           <section class="card">
             <div class="card-body">
               <p class="small text-body-secondary mb-1"><code id="settings-file"></code></p>

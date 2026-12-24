@@ -52,6 +52,20 @@ var checkinCollections = map[string]bool{ "families": true , "visits": true , ch
 // server cannot read which setting a record is, so only an admin writes any.
 const checkinSettings = "settings"
 
+// checkinOwnerSettings are the settings only the owner's browser may change: the
+// public website's address and its key (static/js/checkin/rules.js, desk.js).
+var checkinOwnerSettings = map[string]bool{ "site-public_url": true , "website-key": true }
+
+// mayChangeSetting is whether this account may change the setting id. An admin's
+// API key may change any: it is how another copy of the app syncs, and that one
+// asked its own owner.
+func mayChangeSetting( c fiber.Ctx , id string ) ( result bool ) {
+	actor := security.ActorFrom( c )
+	if actor.IsAdmin() == false { return }
+	result = checkinOwnerSettings[ id ] == false || actor.ViaAPIKey() || security.IsOwner( c )
+	return
+}
+
 // RequireCheckin makes /api/checkin answer 404 while checkin.enabled is off.
 func ( handlers *Handlers ) RequireCheckin( c fiber.Ctx ) ( err error ) {
 	if handlers.cfg().Checkin.Enabled == false {
@@ -311,7 +325,8 @@ type checkinBatchRequest struct {
 // checkinOpRefused is why this account may not send op, or nil. if_version is
 // required for a write: without it one would replace whatever is there, and a
 // second send of one whose answer was lost would count as another edit.
-func checkinOpRefused( op checkinOp , is_admin bool ) ( refused error ) {
+func checkinOpRefused( c fiber.Ctx , op checkinOp ) ( refused error ) {
+	is_admin := security.ActorFrom( c ).IsAdmin()
 	switch {
 	case checkinCollections[ op.Collection ] == false:
 		refused = refuse( fiber.StatusForbidden , "no such collection" )
@@ -321,6 +336,8 @@ func checkinOpRefused( op checkinOp , is_admin bool ) ( refused error ) {
 		refused = refuse( fiber.StatusBadRequest , "if_version_required" )
 	case is_admin == false && ( op.Op == "delete" || op.Collection == checkinSettings ):
 		refused = refuse( fiber.StatusForbidden , "admin_only" )
+	case op.Collection == checkinSettings && mayChangeSetting( c , op.ID ) == false:
+		refused = refuse( fiber.StatusForbidden , "owner_only" )
 	}
 	return
 }
@@ -369,13 +386,13 @@ type checkinBatchReply struct {
 //     tag="Checkin", feature="checkin", errors=(409, 413),
 //     description="Up to 100 writes and deletes in one transaction, with one result for each op. Safe to send "
 //         "again as it was after a lost answer. Deleting, and anything in settings, is for admins: for anyone "
-//         "else that op's result is 403 admin_only and the others still apply. With atomic, any refusal is 409 "
+//         "else that op's result is 403 admin_only and the others still apply. The public website's address and "
+//         "key are for the owner: 403 owner_only for another admin's session. With atomic, any refusal is 409 "
 //         "batch_refused and nothing is written. 409 feed_changed: the numbers if_version came from went back.",
 //     mcp_http="Sealed records, which no agent can open. Another copy of this app syncs with them.",
 // )
 func ( handlers *Handlers ) checkinBatch( c fiber.Ctx , in *checkinBatchRequest ) ( reply *checkinBatchReply , err error ) {
 	if _ , err = handlers.checkinOpen( c ); err != nil { return }
-	is_admin := security.ActorFrom( c ).IsAdmin()
 	seen := map[checkinRef]bool{}
 	ops := []models.CheckinOp{}
 	for _ , op := range in.Ops {
@@ -385,7 +402,7 @@ func ( handlers *Handlers ) checkinBatch( c fiber.Ctx , in *checkinBatchRequest 
 			return
 		}
 		seen[ at ] = true
-		ops = append( ops , models.CheckinOp{ Delete: op.Op == "delete" , Collection: op.Collection , ID: op.ID , Body: op.Body , IfVersion: op.IfVersion , Refused: checkinOpRefused( op , is_admin ) } )
+		ops = append( ops , models.CheckinOp{ Delete: op.Op == "delete" , Collection: op.Collection , ID: op.ID , Body: op.Body , IfVersion: op.IfVersion , Refused: checkinOpRefused( c , op ) } )
 	}
 	results , applied , err := models.CheckinBatch( handlers.store( c ) , ops , in.IfFeed , in.Atomic )
 	if err != nil {

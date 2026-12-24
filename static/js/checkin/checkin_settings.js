@@ -11,24 +11,25 @@ const CheckinSettingsScreen = CheckinScreens.add( {
 
   init() {
     Dom.onPress( Dom.get( "checkin-printer-test" ) , () => this.test() );
-    Dom.all( "[data-settings]" ).forEach( ( card ) => {
+    this.wireCards();
+  },
+
+  // The cards that are on this screen.
+  wireCards() {
+    Dom.all( '.view[data-view="' + this.view + '"] [data-settings]' ).forEach( ( card ) => {
       this.cardOf.set( card.dataset.settings , card );
       CheckinScreens.rememberOpen( card );
       Dom.onSubmit( card.querySelector( "form" ) , ( event ) => this.save( event , card.dataset.settings ) );
       card.addEventListener( "input" , () => this.changed() );
     } );
-    CheckinScreens.rememberOpen( Dom.get( "website-key-card" ) );
-    Dom.onSubmit( Dom.get( "website-key-form" ) , ( event ) => this.saveKey( event ) );
   },
 
   open() {
     if ( !this.editing() ) this.paint();
-    this.paintKey();
     this.findPrinters();
   },
   refresh() {
     if ( !this.editing() ) this.paint();
-    this.paintKey();
   },
 
   clear() {
@@ -37,39 +38,6 @@ const CheckinSettingsScreen = CheckinScreens.add( {
     this.found = null;
     this.cardOf.forEach( ( card ) => Dom.clear( card.querySelector( "[data-fields]" ) ) );
     this.markUnsaved();
-  },
-
-  // ---- the website key (phone_code.js) --------------------------------------
-
-  // Whether the app's key is the pair of the public half in config.yaml,
-  // which only the server knows. Offline, it says what it can.
-  async paintKey() {
-    const { desk } = CheckinScreens , key = desk.websiteKey;
-    Dom.show( Dom.get( "website-key-card" ) , CheckinScreens.admin );
-    if ( !CheckinScreens.admin ) return;
-    const status = await Api.checkinStatus().catch( () => null );
-    if ( CheckinScreens.desk !== desk ) return;
-    const config = status ? status.website_key || "" : null;
-    const state = config === null ? ( key ? "website_key_unchecked" : "website_key_needed" )
-      : config === "" ? ( key ? "website_key_orphan" : "website_key_none" )
-      : !key ? "website_key_needed"
-      : key.public === config ? "website_key_ok" : "website_key_differs";
-    this.configKey = config;
-    Dom.text( Dom.get( "website-key-state" ) , CheckinScreens.text( state ) );
-    const wanted = config !== null && config !== "" && ( !key || key.public !== config );
-    Dom.show( Dom.get( "website-key-form" ) , wanted );
-    Dom.show( Dom.get( "website-key-wanted" ) , wanted );
-  },
-
-  async saveKey( event ) {
-    event.preventDefault();
-    const { desk } = CheckinScreens , field = Dom.get( "website-key-private" );
-    if ( !this.configKey ) return;
-    if ( desk.websiteKey && !await Dom.confirm( CheckinScreens.text( "website_key_confirm" ) ) ) return;
-    if ( CheckinScreens.desk !== desk || !await CheckinScreens.save( "" , () => desk.setWebsiteKey( field.value , this.configKey ) ) || CheckinScreens.desk !== desk ) return;
-    field.value = "";
-    await this.paintKey();
-    Dom.toast( CheckinScreens.text( "website_key_saved" ) , "ok" );
   },
 
   // ---- the printer ----------------------------------------------------------
@@ -320,6 +288,25 @@ const CheckinSettingsScreen = CheckinScreens.add( {
     throw CheckinRules.fail( "checkin_setting_picture" );
   },
 
+  // Every time zone this browser knows, those of the United States first. The
+  // saved one is there even when the browser lists it under another name.
+  zones( id , value ) {
+    const option = ( zone , text ) => Dom.el( "option" , { text: text.replaceAll( "_" , " " ) , attrs: { value: zone } } );
+    const common = CheckinDays.COMMON_ZONES;
+    const known = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf( "timeZone" ) : [];
+    const areas = new Map();
+    Array.from( new Set( [ ...known , "UTC" , value ] ) ).filter( ( zone ) => !common.includes( zone ) ).sort().forEach( ( zone ) => {
+      const at = zone.indexOf( "/" );
+      const area = at < 0 ? CheckinScreens.text( "zones_other" ) : zone.slice( 0 , at );
+      areas.set( area , [ ...( areas.get( area ) || [] ) , option( zone , zone.slice( at + 1 ) ) ] );
+    } );
+    const group = ( label , options ) => Dom.el( "optgroup" , { attrs: { label: label } , children: options } );
+    return Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: [
+      group( CheckinScreens.text( "zones_common" ) , common.map( ( zone ) => option( zone , CheckinScreens.text( "zone_" + zone.split( "/" )[ 1 ].toLowerCase() ) ) ) ),
+      ...Array.from( areas , ( [ area , options ] ) => group( area , options ) ),
+    ] } );
+  },
+
   field( field , value , admin ) {
     const { path , kind , computer , low , high , choices } = field;
     const name = path.replaceAll( "." , "_" );
@@ -330,7 +317,8 @@ const CheckinSettingsScreen = CheckinScreens.add( {
     if ( kind === "picture" ) return this.picture( field , name , id , help , value , disabled );
     if ( field.cards ) return this.cards( field , name , id , help , value , disabled );
     let input;
-    if ( kind === "choice" ) input = Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: choices.map( ( each ) => Dom.el( "option" , { text: CheckinScreens.text( "choice_" + name + "_" + each ) , attrs: { value: each } } ) ) } );
+    if ( field.zones ) input = this.zones( id , value );
+    else if ( kind === "choice" ) input = Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: choices.map( ( each ) => Dom.el( "option" , { text: CheckinScreens.text( "choice_" + name + "_" + each ) , attrs: { value: each } } ) ) } );
     // Filled in by findPrinters, from what the print helper sees.
     else if ( printer ) input = Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: [ this.printerOption( "" , null ) , ...( value ? [ this.printerOption( value , null ) ] : [] ) ] } );
     else if ( kind === "color" ) input = Dom.el( "input" , { class: "form-control form-control-color" , attrs: { id: id , type: "color" } } );
@@ -369,5 +357,66 @@ const CheckinSettingsScreen = CheckinScreens.add( {
       return;
     }
     Undo.saved( this.cardOf.get( section ) );
+  },
+} );
+
+// The public website's address and key, on the owner's Settings screen. They
+// are sealed records like the settings above, so they show while the app is
+// unlocked. The server refuses them from any other admin's browser too.
+const CheckinWebsiteScreen = CheckinScreens.add( {
+  ...CheckinSettingsScreen,
+  view: "settings",
+  part: "settings-website",
+  owners: true,
+  inputs: new Map(),
+  cardOf: new Map(),
+
+  init() {
+    this.wireCards();
+    CheckinScreens.rememberOpen( Dom.get( "website-key-card" ) );
+    Dom.onSubmit( Dom.get( "website-key-form" ) , ( event ) => this.saveKey( event ) );
+  },
+
+  open() { this.refresh(); },
+  refresh() {
+    if ( !Checkin.me.is_owner ) return;
+    if ( !this.editing() ) this.paint();
+    this.paintKey();
+  },
+
+  clear() {
+    CheckinSettingsScreen.clear.call( this );
+    Dom.get( "website-key-private" ).value = "";
+  },
+
+  // ---- the website key (phone_code.js) --------------------------------------
+
+  // Whether the app's key is the pair of the public half in config.yaml,
+  // which only the server knows. Offline, it says what it can.
+  async paintKey() {
+    const { desk } = CheckinScreens , key = desk.websiteKey;
+    const status = await Api.checkinStatus().catch( () => null );
+    if ( CheckinScreens.desk !== desk ) return;
+    const config = status ? status.website_key || "" : null;
+    const state = config === null ? ( key ? "website_key_unchecked" : "website_key_needed" )
+      : config === "" ? ( key ? "website_key_orphan" : "website_key_none" )
+      : !key ? "website_key_needed"
+      : key.public === config ? "website_key_ok" : "website_key_differs";
+    this.configKey = config;
+    Dom.text( Dom.get( "website-key-state" ) , CheckinScreens.text( state ) );
+    const wanted = config !== null && config !== "" && ( !key || key.public !== config );
+    Dom.show( Dom.get( "website-key-form" ) , wanted );
+    Dom.show( Dom.get( "website-key-wanted" ) , wanted );
+  },
+
+  async saveKey( event ) {
+    event.preventDefault();
+    const { desk } = CheckinScreens , field = Dom.get( "website-key-private" );
+    if ( !this.configKey ) return;
+    if ( desk.websiteKey && !await Dom.confirm( CheckinScreens.text( "website_key_confirm" ) ) ) return;
+    if ( CheckinScreens.desk !== desk || !await CheckinScreens.save( "" , () => desk.setWebsiteKey( field.value , this.configKey ) ) || CheckinScreens.desk !== desk ) return;
+    field.value = "";
+    await this.paintKey();
+    Dom.toast( CheckinScreens.text( "website_key_saved" ) , "ok" );
   },
 } );

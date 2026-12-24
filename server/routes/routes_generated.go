@@ -620,7 +620,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.checkCheckinComputer , handlers.featureGuards()[ "checkin" ] )
 	apidoc.Mount( app , "POST" , "/api/checkin/docs/batch" , apidoc.Op{
 		Summary: "Save and delete family records",
-		Description: "Up to 100 writes and deletes in one transaction, with one result for each op. Safe to send again as it was after a lost answer. Deleting, and anything in settings, is for admins: for anyone else that op's result is 403 admin_only and the others still apply. With atomic, any refusal is 409 batch_refused and nothing is written. 409 feed_changed: the numbers if_version came from went back.",
+		Description: "Up to 100 writes and deletes in one transaction, with one result for each op. Safe to send again as it was after a lost answer. Deleting, and anything in settings, is for admins: for anyone else that op's result is 403 admin_only and the others still apply. The public website's address and key are for the owner: 403 owner_only for another admin's session. With atomic, any refusal is 409 batch_refused and nothing is written. 409 feed_changed: the numbers if_version came from went back.",
 		Tag: "Checkin",
 		Feature: "checkin",
 		MCPHTTP: "Sealed records, which no agent can open. Another copy of this app syncs with them.",
@@ -636,7 +636,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.checkinGetDocs , handlers.featureGuards()[ "checkin" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
 	apidoc.Mount( app , "GET" , "/api/checkin/held" , apidoc.Op{
 		Summary: "Records changed here and in the hosted app",
-		Description: "Up to 50 of them, sealed. An unlocked browser merges each and saves it with POST /api/checkin/held. Settings are listed for admins only.",
+		Description: "Up to 50 of them, sealed. An unlocked browser merges each and saves it with POST /api/checkin/held. Settings are listed for admins only, and the public website's address and key for the owner only.",
 		Tag: "Checkin",
 		Access: apidoc.SessionOnly,
 		Feature: "checkin",
@@ -644,7 +644,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.listHeld , handlers.featureGuards()[ "checkin" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
 	apidoc.Mount( app , "POST" , "/api/checkin/held" , apidoc.Op{
 		Summary: "Save a merged record",
-		Description: "Settings are for admins: 403 admin_only. version and theirs_version are what GET /api/checkin/held gave. 409 not_held: it was merged already. 409 version_conflict: it changed here meanwhile.",
+		Description: "Settings are for admins: 403 admin_only. The public website's address and key are for the owner: 403 owner_only. version and theirs_version are what GET /api/checkin/held gave. 409 not_held: it was merged already. 409 version_conflict: it changed here meanwhile.",
 		Tag: "Checkin",
 		Access: apidoc.SessionOnly,
 		Feature: "checkin",

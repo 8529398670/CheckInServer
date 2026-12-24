@@ -907,6 +907,9 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 
 /* The checkin: its screens show once it is unlocked (checkin/checkin.js). */
 html:not([data-checkin-open]) .view[data-checkin]:not([data-connecting]) { display: none !important; }
+/* The part of another screen that needs it unlocked, and what stands there until then. */
+html:not([data-checkin-open]) [data-checkin-part],
+html[data-checkin-open] [data-checkin-locked] { display: none !important; }
 /* Connecting before there is a key: how it stands, and the form. */
 #sync-panel[data-connecting] > #sync-hosted-card ~ * { display: none !important; }
 .checkin-gate { max-width: 30rem; margin-inline: auto; }

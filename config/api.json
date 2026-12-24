@@ -9528,7 +9528,7 @@
     },
     "/api/checkin/docs/batch": {
       "post": {
-        "description": "Up to 100 writes and deletes in one transaction, with one result for each op. Safe to send again as it was after a lost answer. Deleting, and anything in settings, is for admins: for anyone else that op's result is 403 admin_only and the others still apply. With atomic, any refusal is 409 batch_refused and nothing is written. 409 feed_changed: the numbers if_version came from went back.",
+        "description": "Up to 100 writes and deletes in one transaction, with one result for each op. Safe to send again as it was after a lost answer. Deleting, and anything in settings, is for admins: for anyone else that op's result is 403 admin_only and the others still apply. The public website's address and key are for the owner: 403 owner_only for another admin's session. With atomic, any refusal is 409 batch_refused and nothing is written. 409 feed_changed: the numbers if_version came from went back.",
         "operationId": "post_api_checkin_docs_batch",
         "requestBody": {
           "content": {
@@ -9762,7 +9762,7 @@
     },
     "/api/checkin/held": {
       "get": {
-        "description": "Up to 50 of them, sealed. An unlocked browser merges each and saves it with POST /api/checkin/held. Settings are listed for admins only.",
+        "description": "Up to 50 of them, sealed. An unlocked browser merges each and saves it with POST /api/checkin/held. Settings are listed for admins only, and the public website's address and key for the owner only.",
         "operationId": "get_api_checkin_held",
         "responses": {
           "200": {
@@ -9816,7 +9816,7 @@
         ]
       },
       "post": {
-        "description": "Settings are for admins: 403 admin_only. version and theirs_version are what GET /api/checkin/held gave. 409 not_held: it was merged already. 409 version_conflict: it changed here meanwhile.",
+        "description": "Settings are for admins: 403 admin_only. The public website's address and key are for the owner: 403 owner_only. version and theirs_version are what GET /api/checkin/held gave. 409 not_held: it was merged already. 409 version_conflict: it changed here meanwhile.",
         "operationId": "post_api_checkin_held",
         "requestBody": {
           "content": {

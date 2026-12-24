@@ -144,17 +144,16 @@ type heldReply struct {
 // @route("GET /api/checkin/held", summary="Records changed here and in the hosted app",
 //     tag="Checkin", access=SESSION_ONLY, feature="checkin", errors=(409,),
 //     description="Up to 50 of them, sealed. An unlocked browser merges each and saves it with POST /api/checkin/held. "
-//         "Settings are listed for admins only.",
+//         "Settings are listed for admins only, and the public website's address and key for the owner only.",
 // )
 func ( handlers *Handlers ) listHeld( c fiber.Ctx , in *apidoc.None ) ( reply *heldReply , err error ) {
 	if _ , err = handlers.checkinOpen( c ); err != nil { return }
 	rows , err := models.ListUpstreamHeld( handlers.store( c ) , syncHeldPage )
 	if err != nil { return }
 	reply = &heldReply{ Held: []heldRow{} }
-	is_admin := security.ActorFrom( c ).IsAdmin()
 	for _ , row := range rows {
-		// Those wait for an admin's browser.
-		if row.Collection == checkinSettings && is_admin == false { continue }
+		// Those wait for a browser that may change them.
+		if row.Collection == checkinSettings && mayChangeSetting( c , row.ID ) == false { continue }
 		reply.Held = append( reply.Held , heldRow{ Collection: row.Collection , ID: row.ID , Base: row.Base , Mine: row.Mine , Version: row.Version , Theirs: row.Theirs , TheirsVersion: row.Remote } )
 	}
 	return
@@ -170,13 +169,14 @@ type resolveHeldRequest struct {
 
 // @route("POST /api/checkin/held", summary="Save a merged record",
 //     tag="Checkin", access=SESSION_ONLY, feature="checkin", errors=(403, 404, 409, 413),
-//     description="Settings are for admins: 403 admin_only. version and theirs_version are what GET /api/checkin/held gave. 409 not_held: it was merged "
+//     description="Settings are for admins: 403 admin_only. The public website's address and key are for the owner: 403 owner_only. version and theirs_version are what GET /api/checkin/held gave. 409 not_held: it was merged "
 //         "already. 409 version_conflict: it changed here meanwhile.",
 // )
 func ( handlers *Handlers ) resolveHeld( c fiber.Ctx , in *resolveHeldRequest ) ( reply *okReply , err error ) {
 	if _ , err = handlers.checkinOpen( c ); err != nil { return }
 	if models.ValidCheckinPlace( in.Collection , in.ID ) == false { return nil , refuse( fiber.StatusBadRequest , "bad_op" ) }
 	if in.Collection == checkinSettings && security.ActorFrom( c ).IsAdmin() == false { return nil , refuse( fiber.StatusForbidden , "admin_only" ) }
+	if in.Collection == checkinSettings && mayChangeSetting( c , in.ID ) == false { return nil , refuse( fiber.StatusForbidden , "owner_only" ) }
 	op := models.CheckinOp{ Delete: in.Body == "" , Collection: in.Collection , ID: in.ID , Body: in.Body , IfVersion: &in.Version }
 	if _ , err = models.ResolveUpstream( handlers.store( c ) , op , in.TheirsVersion ); err != nil { return nil , checkinRefusal( syncRefusal( err ) ) }
 	handlers.checkinChanged()

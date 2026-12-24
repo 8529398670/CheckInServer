@@ -11,6 +11,9 @@ const CheckinDays = {
   MONTHS: [ "JAN" , "FEB" , "MAR" , "APR" , "MAY" , "JUN" , "JUL" , "AUG" , "SEP" , "OCT" , "NOV" , "DEC" ],
   formats: new Map(),
 
+  // Offered first where a time zone is chosen.
+  COMMON_ZONES: [ "America/New_York" , "America/Chicago" , "America/Denver" , "America/Phoenix" , "America/Los_Angeles" , "America/Anchorage" , "Pacific/Honolulu" ],
+
   // Whether zone is a name like America/New_York. Browsers also take offsets
   // ("+05:00"), which know no daylight saving.
   validZone( zone ) {
@@ -479,7 +482,7 @@ const CheckinSettings = {
 
   fields: [
     { path: "similarity_threshold" , section: "check_in" , kind: "int" , def: 3 , low: 0 , high: 10 },
-    { path: "time_zone" , section: "check_in" , kind: "text" , def: "America/New_York" , problem: "checkin_setting_time_zone" , check: ( text ) => CheckinDays.validZone( text ) },
+    { path: "time_zone" , section: "check_in" , kind: "text" , zones: true , def: "America/New_York" , problem: "checkin_setting_time_zone" , check: ( text ) => CheckinDays.validZone( text ) },
     { path: "ical_url" , section: "check_in" , kind: "text" , def: "" , problem: "checkin_setting_url" , check: ( text ) => text === "" || /^https?:\/\/\S+$/.test( text ) },
     // cards: choices shown side by side with what each one means.
     //

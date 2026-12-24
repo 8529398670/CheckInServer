@@ -538,3 +538,6 @@ class CheckinDesk {
 CheckinDesk.COMPUTER = "checkin-computer";
 // The id of the website key's record, among the settings.
 CheckinDesk.WEBSITE_KEY = "website-key";
+// The settings only the owner may change; the server refuses them from anyone
+// else (checkinOwnerSettings in server/routes/checkin.go).
+CheckinDesk.OWNER_SETTINGS = [ "site-public_url" , CheckinDesk.WEBSITE_KEY ];

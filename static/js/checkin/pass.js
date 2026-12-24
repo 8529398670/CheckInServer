@@ -77,7 +77,9 @@ const CheckinPass = {
     const canvas = Dom.el( "canvas" );
     const dot = Math.max( Math.floor( size / ( count + 8 ) ) , 1 );
     canvas.width = canvas.height = dot * ( count + 8 );
-    const context = canvas.getContext( "2d" );
+    // Drawn without the graphics card, which can answer another canvas's dots
+    // when a busy browser reads one back.
+    const context = canvas.getContext( "2d" , { willReadFrequently: true } );
     context.fillStyle = "#ffffff";
     context.fillRect( 0 , 0 , canvas.width , canvas.height );
     CheckinLook.draw( context , made , this.level( data ) , look , 4 * dot , dot );

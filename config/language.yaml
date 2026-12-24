@@ -489,9 +489,6 @@ checkin:
   section_qr: "QR Codes"
   setting_qr_center: "Middle of the Code"
   help_qr_center: "Families' codes look like this here and on the public website, and so do the codes for login links, invite links and two-factor setup. Phones follow when they are next online."
-  choice_qr_center_cross: "Cross"
-  means_qr_center_cross: |
-    The Master's Closet's cross.
   choice_qr_center_icon: "App icon"
   means_qr_center_icon: |
     The icon in this page's browser tab.
@@ -531,9 +528,20 @@ checkin:
   help_similarity_threshold: "How many letters two names may differ by and still be flagged as a possible duplicate."
   choice_default: "Default"
   setting_time_zone: "Time Zone"
-  help_time_zone: "Decides which day a visit counts toward, like America/New_York."
+  help_time_zone: "Decides which day a visit counts toward."
+  zones_common: "United States"
+  zones_other: "Other"
+  zone_new_york: "Eastern (New York)"
+  zone_chicago: "Central (Chicago)"
+  zone_denver: "Mountain (Denver)"
+  zone_phoenix: "Arizona (Phoenix)"
+  zone_los_angeles: "Pacific (Los Angeles)"
+  zone_anchorage: "Alaska (Anchorage)"
+  zone_honolulu: "Hawaii (Honolulu)"
   setting_ical_url: "Public Calendar URL"
   help_ical_url: "Linked from the Export page. Empty leaves the link out."
+  website_settings_note: "The public website's address and key are kept encrypted with the families' records, not in config.yaml."
+  website_settings_locked: "Unlock Check-In, with the lock at the top, to see and change them."
   website_key_heading: "Website Key"
   website_key_wanted: "Needs the key"
   website_key_body: "It encrypts what families type on the public website, so that only an unlocked check-in computer can read it. The owner makes it on the server with docker/website-key.sh, which puts its public half in config.yaml and prints its private half once, to paste here."
@@ -1634,7 +1642,7 @@ errors:
   printer_failed: "The printer could not be used."
   printer_slow: "The printer did not answer in time. Look whether the tags printed."
   checkin_bad_code: "That phone code could not be read. Scan it again, or type in what they tell you."
-  checkin_no_website_key: "This code needs the website key. An admin enters it on the Check-In Settings screen."
+  checkin_no_website_key: "This code needs the website key. The owner enters it on the Settings screen."
   checkin_website_key_wrong: "That is not the private half of the website key in config.yaml."
   # Reading a file on the Import page.
   copy_unknown: "This is not a full copy."
@@ -1644,6 +1652,7 @@ errors:
   import_merged: "This family was merged into {family} since."
   pin_format: "The PIN is 4 digits."
   admin_only: "Only an admin can delete this."
+  owner_only: "Only the owner can change the public website's settings."
   wrong_key: "Some records were saved with a different encryption key."
   delivery_not_failed: "That delivery has not failed, so there is nothing to resend."
   # Error codes the invite link and PIN routes answer with, by name.

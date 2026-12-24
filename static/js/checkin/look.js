@@ -3,16 +3,17 @@
 // the public website (site/) gets their choice from the server and loads this
 // file too.
 //
-// The default is the look of MastersClosetTracker's codes. The shapes and the
+// The default is the shapes and colors of MastersClosetTracker's codes, with the
+// app's icon. The shapes and the
 // room for the picture follow qr-code-styling 1.9.2 (MIT), which drew those.
 const CheckinLook = {
-  // "none", "cross", "icon" (the app's own) or "picture" (one of theirs).
-  CENTERS: [ "cross" , "icon" , "picture" , "none" ],
+  // "none", "icon" (the app's own) or "picture" (one of theirs).
+  CENTERS: [ "icon" , "picture" , "none" ],
   DOTS: [ "classy-rounded" , "classy" , "extra-rounded" , "rounded" , "dots" , "square" ],
   CORNERS: [ "extra-rounded" , "square" ],
   // "match": in the shape of the dots.
   CORNER_DOTS: [ "match" , "dot" , "square" ],
-  DEFAULT: { center: "cross" , picture: "" , dots: "classy-rounded" , corners: "extra-rounded" , corner_dots: "match" , color: "#913c67" , corner_color: "#913c67" },
+  DEFAULT: { center: "icon" , picture: "" , dots: "classy-rounded" , corners: "extra-rounded" , corner_dots: "match" , color: "#913c67" , corner_color: "#913c67" },
 
   // The longest address of a picture. Every family's phone gets it.
   PICTURE_MAX: 60000,
@@ -58,7 +59,7 @@ const CheckinLook = {
   // The look with its picture ready to draw as image, or null: a code without
   // one still scans.
   async load( look ) {
-    const source = { cross: this.CROSS , icon: this.ICON , picture: look.picture }[ look.center ];
+    const source = { icon: this.ICON , picture: look.picture }[ look.center ];
     if ( !source ) return { ...look , image: null };
     const image = new Image();
     image.src = source;
@@ -69,12 +70,15 @@ const CheckinLook = {
   // How much of the code the picture may cover, as a share of what each level
   // of error correction can lose.
   SHARE: 0.4,
-  LOSS: { L: 0.07 , M: 0.15 , Q: 0.25 , H: 0.3 },
+  LOSS: { M: 0.15 , Q: 0.25 },
+  // The most that any one block of the code may lose, as a share of what it can
+  // correct. Squares near each other can all be in the same few blocks.
+  BLOCK_SHARE: 0.8,
   // The white around the picture, in squares.
   MARGIN: 0.35,
 
   // The squares left out for a picture, across and down: odd, to be in the exact
-  // middle. aspect: its height for its width.
+  // middle. aspect: its height for its width. [ 0 , 0 ] when none fits.
   hole( count , aspect , level ) {
     const most = Math.floor( this.SHARE * this.LOSS[ level ] * count * count ) , side = count - 14;
     if ( most <= 0 || !( aspect > 0 ) ) return [ 0 , 0 ];
@@ -87,7 +91,75 @@ const CheckinLook = {
       across = odd( down / aspect );
       while ( across > 1 && ( across * down > most || across > side ) ) across -= 2;
     }
-    return across * down <= most ? [ across , down ] : [ 0 , 0 ];
+    if ( across * down > most ) return [ 0 , 0 ];
+    while ( this.lost( count , level , across , down ) > this.BLOCK_SHARE ) {
+      if ( across === 1 && down === 1 ) return [ 0 , 0 ];
+      if ( down > across * aspect && down > 1 ) down -= 2;
+      else if ( across > 1 ) across -= 2;
+      else down -= 2;
+    }
+    return [ across , down ];
+  },
+
+  // For versions 1 to 40: how many blocks a code has, and how many codewords of
+  // each are for error correction (ISO/IEC 18004, table 9).
+  BLOCKS: {
+    M: [ 1 , 1 , 1 , 2 , 2 , 4 , 4 , 4 , 5 , 5 , 5 , 8 , 9 , 9 , 10 , 10 , 11 , 13 , 14 , 16 , 17 , 17 , 18 , 20 , 21 , 23 , 25 , 26 , 28 , 29 , 31 , 33 , 35 , 37 , 38 , 40 , 43 , 45 , 47 , 49 ],
+    Q: [ 1 , 1 , 2 , 2 , 4 , 4 , 6 , 6 , 8 , 8 , 8 , 10 , 12 , 16 , 12 , 17 , 16 , 18 , 21 , 20 , 23 , 23 , 25 , 27 , 29 , 34 , 34 , 35 , 38 , 40 , 43 , 45 , 48 , 51 , 53 , 56 , 59 , 62 , 65 , 68 ],
+  },
+  CORRECTION: {
+    M: [ 10 , 16 , 26 , 18 , 24 , 16 , 18 , 22 , 22 , 26 , 30 , 22 , 22 , 24 , 24 , 28 , 28 , 26 , 26 , 26 , 26 , 28 , 28 , 28 , 28 , 28 , 28 , 28 , 28 , 28 , 28 , 28 , 28 , 28 , 28 , 28 , 28 , 28 , 28 , 28 ],
+    Q: [ 13 , 22 , 18 , 26 , 18 , 24 , 18 , 22 , 20 , 24 , 28 , 26 , 24 , 20 , 30 , 24 , 28 , 28 , 26 , 30 , 28 , 30 , 30 , 30 , 30 , 28 , 30 , 30 , 30 , 30 , 30 , 30 , 30 , 30 , 30 , 30 , 30 , 30 , 30 , 30 ],
+  },
+
+  // Which codeword each square is part of, or -1 for the marks: { of , total }.
+  // of is by count * row + column.
+  codewords( count ) {
+    this._codewords ??= new Map();
+    if ( this._codewords.has( count ) ) return this._codewords.get( count );
+    const version = ( count - 17 ) / 4 , last = count - 1;
+    // Where the small marks are, along both sides.
+    const many = version === 1 ? 0 : Math.floor( version / 7 ) + 2;
+    const step = Math.floor( ( version * 8 + many * 3 + 5 ) / ( many * 4 - 4 ) ) * 2;
+    const at = Array.from( { length: many } , ( _ , each ) => ( each ? count - 7 - ( many - 1 - each ) * step : 6 ) );
+    const inCorner = ( row , column ) => ( row < 9 && ( column < 9 || column > last - 8 ) ) || ( row > last - 8 && column < 9 );
+    const small = ( row , column ) => at.some( ( y ) => Math.abs( row - y ) < 3 && at.some( ( x ) => Math.abs( column - x ) < 3 && !( ( y === 6 && ( x === 6 || x === count - 7 ) ) || ( x === 6 && y === count - 7 ) ) ) );
+    const numbered = ( row , column ) => version >= 7 && ( ( row < 6 && column > last - 11 ) || ( column < 6 && row > last - 11 ) );
+    const mark = ( row , column ) => row === 6 || column === 6 || inCorner( row , column ) || numbered( row , column ) || small( row , column );
+    const of = new Int16Array( count * count ).fill( -1 );
+    let bit = 0 , up = true;
+    for ( let right = last; right > 0; right -= 2 ) {
+      if ( right === 6 ) right -= 1;
+      for ( let each = 0; each < count; each += 1 ) {
+        const row = up ? last - each : each;
+        [ right , right - 1 ].forEach( ( column ) => {
+          if ( mark( row , column ) ) return;
+          of[ count * row + column ] = Math.floor( bit / 8 );
+          bit += 1;
+        } );
+      }
+      up = !up;
+    }
+    const found = { of , total: Math.floor( bit / 8 ) };
+    this._codewords.set( count , found );
+    return found;
+  },
+
+  // How much a hole in the middle takes from the block that loses most, as a
+  // share of what it can correct. Over 1 nothing reads the code.
+  lost( count , level , across , down ) {
+    const { of , total } = this.codewords( count );
+    const version = ( count - 17 ) / 4 , blocks = this.BLOCKS[ level ][ version - 1 ] , correction = this.CORRECTION[ level ][ version - 1 ];
+    // The blocks take turns. The last few hold one more than the others.
+    const data = total - blocks * correction , even = Math.floor( data / blocks ) * blocks , longer = data - even;
+    const block = ( word ) => ( word >= data ? ( word - data ) % blocks : word < even ? word % blocks : blocks - longer + word - even );
+    const gone = new Set();
+    for ( let row = ( count - down ) / 2; row < ( count + down ) / 2; row += 1 ) {
+      for ( let column = ( count - across ) / 2; column < ( count + across ) / 2; column += 1 ) gone.add( of[ count * row + column ] );
+    }
+    const each = new Array( blocks ).fill( 0 );
+    gone.forEach( ( word ) => { if ( word >= 0 && word < total ) each[ block( word ) ] += 1; } );
+    return Math.max( ...each ) / Math.floor( correction / 2 );
   },
 
   // ---- drawing --------------------------------------------------------------
@@ -164,7 +236,4 @@ const CheckinLook = {
     }
     context.restore();
   },
-
-  // The cross: a PNG of 107 by 98, black on nothing.
-  CROSS: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGsAAABiCAMAAABgbt32AAAAAXNSR0IB2cksfwAAAAlwSFlzAAALEwAACxMBAJqcGAAAApdQTFRFAAAA5eXlcHBwPT09Pj4+Pz8/OTk5vr6+AgICAAAAAQEBBAQEAwMDoqKiQUFBpaWlQ0NDpqamp6enQkJCBgYGBwcHCAgICQkJBQUFCgoKdnZ2SEhISUlJTExMS0tLR0dHT09PTU1NTk5OUVFRRUVFu7u73Nzc4uLii4uLiIiIjY2NhYWFiYmJjIyMhISEgoKChoaGg4ODx8fHh4eHf39/j4+PioqKkZGRmpqaurq6ExMTHR0dFRUVIyMjvLy8v7+/JycnICAgIiIiHh4eHx8fISEhJCQkmZmZ09PT2dnZc3NzdXV1dHR0cnJyxcXFODg4Ozs7ERERGBgYFhYWJSUlNzc3Dw8PUFBQJiYmm5ubMzMzPDw81dXV2NjY2traycnJk5OT29vb3d3dn5+fUlJSVlZWVFRUVVVVV1dXWFhYs7OzYGBgU1NTXV1dDQ0Nd3d3DAwMCwsLGhoaqqqqYmJiX19fYWFhY2Njt7e3cXFxZGRkw8PDwsLCwcHBwMDA0NDQxMTE4eHhKysrMjIyoKCg4+PjkpKS3t7eEBAQkJCQKSkpLS0tKCgoLi4uLCwsubm5tLS0lJSUFxcXtbW1FBQUjo6OZmZmLy8vqKio0tLSNTU1MTExMDAwysrK19fX1tbW1NTUsbGxpKSkra2tyMjImJiYRkZGRERErKysfHx8W1tbenp6SkpKQEBAqampr6+vrq6ubGxsaGhobm5u5OTkfn5+NDQ0o6Oja2trZ2dnZWVlampqaWlpXFxctra2Wlpa4ODg39/fq6urzc3Ny8vLzMzMlZWVEhISXl5eGRkZGxsbfX19Kioql5eXz8/PHBwcsrKyNjY2Ojo6xsbGe3t7eHh4eXl5b29vDg4Ozs7OsLCwnp6e0dHRKTWByAAAAN10Uk5TAAHY/////0b//////3n/dP9xcP/////////M/////////////0wQB6OqoLCoorG1rrM2rLudppmITf////9JRP////////+KIBbSz9DTOf////////////+G//8eGBUylRIPf////////1n4//7/y////2n0+vbyUtbwPT9BQiY7CP//fQWXDv+b//////9PWJP/Vv+e7P9uIv///zAZHB9edWU0jP//Z8H/xf//bGFi4OjcAr3/d+Lq7uTm/1X/CQxpLC8tkf/8//+//44o/1z//zjDycfa/ylfgSUlPEg+AAAJ30lEQVR4nK1ai0NT1xmPJdB7b+4obZ4ICSTEkchDaiTYLEygQPExhQTRGrRs5eGKxoCAq/ioWqgRoSsNVgQtrDXMB9pt2A1bV9upDO2cy+xmO/+YnXtzc5Ocx81k+YWb5Jx83/nd75zvfOd85yKTJQnLlqz5XIr8GZGa9vwSudIoGgZD0wr+XSyz4CXKsfSPlsiVTjMQBAIm2jYHSpSjFS8skSsDYxZDxVDxvLElin5xiVxyFiGjOLqY1hm+LkbupSVyKVVqCCqNSqumdBqVADUog5L4e6ZuqVzLs7Ih6LMMObm5RqNJgFGvN5jysgyigHkF0sqPpSjyLVbrygJLYVHxqhIIxausL69GFCwFkd9ta2xWi8VSWLrSbrXb7WX2QqtlrRTXKxTvYRRNMfBw0RRLFyIKjpjxo0RPpYSp8RMprhXCiNPo9OKaQbmcODlRvlyK66ds1L8RN6RoezK51nFdBRwZxAQKBlBOKtfqisqqV6uqa6oqayphVNXUvpZMLlnd+pUblnPYCGP5hk0/25xULplsCxsfiaIDxibXNwDk4YYROq7Ckmy7eBfE+DxDMbYkc9XHzEWIi7Yi0g1ojBYA2qAqE3ClMTgimtYxuLnskrKLrkjEFVktMLdahEi7sQGG7wZwNSbg2srQNNYyhqULEOkmbB9EFF5NwLWtonF7bUV5LYyKxtry1xHpHaiggO3ba6s8ZJrmnbt27XrdVmix2gvtMGx2S/EbiEqpBRGMyFsKrS3rf/4LPNWbraZcY25be8fujo7dCH7Z1tHxFqLTuQeVDAO0sru91bQXz7WBD/Dcxgw3YFwNOl5eom8ABW7qOPBc+yJbMoLX0xQ6l90SVJwG7cJzrdH4mrQ+ry+Tf3VByPR5u9AY1Y3IifJdXT6vxkdwxf09nb17+3p6eg/09fX29EE40NfZ8ytE5+1eWC6CzoMH9oJGNiEq/ZvXHeo/fKT/UD+6fVkyjh46cujwOtDoO/2H3zkcqT12vLq2CiyQ1ZXlJ5LH1VbZWF3VWF4DVtnKqup3hdoB3p0YBiz0TUvPbWB4qPCejHMThh4Uat87KQRAhnImj0sZ9nverxnGL9Tmp50aOj08MnL8+OmUpFEBruiOkQ7bteL9V35daLFZbTar1V7yQfK45HGzlOM60tTgbXI5R11u7s+ZaBl4BpjBwIirLtMCaj4EX1jxDih38rgywK4laloZqFkBKgS/4D4CyfON1LADxvTh81yRErcNzqRRyTIUnMtHsk/OEd6P2Enxd5FELk9cLB4DNSvUaq1GqwMvkCj6tN3J4zpzYsfQR8NDPEZGzoKa8fb2PR2te9o78jLOTeyYVJ7f2Xzh4ws7mz9GMLUL0+AUKidg/fRvXtj/0iefhgHF2Ytp8tSU1KB5xjyTkxE0Q8iZmUn/LUJ1KR2WExHMNhgMWZfxNl8R/IbFr5XAW9F1+SpxreTPJBiaMIc2UuGMDmy2WBo5S+FmJboXNSJy4tlKOEAR1uVLCrVWpVZpVSqtRtOlgaBVa7RjiE4rIicC/AKcjrDNfrF12568jtaO1raryqAS6X6zefYaorNvljRcYMzNwaC5/RieTMSgHgODMfs6IllswInyMBmMRuPVbZyTfybB9TtsooLLHfQSriGkO2DcXpbg+j1Wlcb5Bnk/z3PxDkKVSHD9AbcXBbo4P8T5elwRMJK45mSyZTcmJ3ZMQJjc8fmJPyLSJpJR0VUKXDDXn+bnb56Zvzn/xZn5L/Vbz53bAmHr1q2fo6eRBomcKAKWgmLAMi0VTl754VSr1DoIKh2rQ/e9RoW0VeFxLo5XOpYp5nhU3Bon6oB7Qc9tDChPmCw2p4D9N78rmk8yLD6zxPghZrwEo8RYBRqDco6BzHgNJNfhVm7UrlY0HlIK7iwrej4A/Bcar/zMsC3hGK/DWYWLvQXbWhHk5eW13YpJIvo6/xyvNNfFEPMuwVIGc27TchnGra++2nvrYPPtYwLyb389ACnlZ0rQhK1iKJRrXuOD4PX6fNpyyYg7F+MbeC4GGWOAg3jJk/lSXANahiFnr4JhqG/0IvLckT0TkOTKVyXoQ27JRu3qxQrS7vekuGStJpPRaNKDNzz0RmPeNxguzOoPdhm3Jbn+cv7O+Tt3z98h4e75NzD5bQ+ur1naAbteGNfG7JaxlZaiQX+ZfxC8keC/V9pyF9HuxJxpgpcTb1fuQsARaAg4FhyOwMJCA/ggIOBsKEO0D+CdKID3eTktuDrLn4eSz2FoXIy6jDtApSmCXUouH6O4KM4yUi6PP5/vRLj4aerE+/xsVIZJYBeDxg3U5/lV8CTeN5RcCOduRkETHqNEGmGQtVwm+yumI0AXNXyN5TK5A6NOF/fmXHS5Rl0k3He5F9HEvcyQC0NvMuUSMobP/ACD4CorXWUtKSywEVBcYruBTrCLD2CsufTgxoNL185iEKP36YZ9b28iYiO4+hGuLUPDGAxNnv72FIoYvbPu+92j3fdJ6F68j/ZhpTMgwLngbnCC0oLT4eA+A9ynw73gXAhwtaOBQGx6dNRv8Y+NFRExVoTGjYxvhyIYHhkZOXVwzL+ydKzIUjRWauW/+YvKwId/8G9rL8Y/UfzmXlnLByTcayl7iHBVdEd8x93dDUxHn1qRsKfb3b1IwKhr8e8tiIZDjPMsP7f8aKMEyAmPoyJxA12/AnESDF36P3MppfYAoDH02c0ixQqgFSzL6FDLSZilaeJzH44O5bokzokNyzcu3/Tco7llc7L8gWX4GBWLVMkYhXv+lf7RpICJ4YnhyYl/eFJC8jR5SL4xEVe69NYGdz6vY+PAPbDl1gxan4grQzrDwfRh9Lk5E5+cZCfiUjLkSM9lASiXC7cH4JDQrnqp3Sh2L+olyeck4voiVO9JIUBeH/JgctjUdAhK5UxGRsbMvkRcDzevPtJPwqF/rkM1bFceQ/ju8eN/XXnwneVN/HIJlryc7GyDMUtv0OtJe1GwGd2GnrMN1UTBP8mvqSyv5B4zVNdME7i+VKg0lEJNqRVwmixCARJmqf89EP/TiI8HLEOjm+QwbmL8j4GLFGa/MUp0JXo/gevf3oYnEJqeNC00nHzS0CTgpNcbQPeiC2Qukl3fX7/+A4zp6enrbz364ZGA6Q+nP0Gzj0YffI/ivaIHZf8n/rP2NRKan6WdC9nmYPZMThTge1bM+WBWcGZmVjlLgNxszgkqwWUOZuXkBGeAigTX96xOoVMpBLCsWgXe2EhZp2JAUccS/VatAJ6tozlVimKBvEqCa2fKFk/9lnoBnlCapz5UL6+PwhPyeGLLEEIhcHnqPQAgHIVCIalObB6fGp+qEzDePF5XN9V8NFKeejhVB15P60h4OgX+gPr4U6A4Dq66/wK1Ik/cQCJLKgAAAABJRU5ErkJggg==",
 };

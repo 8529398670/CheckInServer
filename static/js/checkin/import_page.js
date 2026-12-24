@@ -85,7 +85,7 @@ const CheckinImportPage = CheckinScreens.add( {
     const { desk } = CheckinScreens , { turn } = this;
     const held = await CheckinCopy.open( this.file.copy , scope );
     await desk.refresh();
-    const plan = await CheckinImport.copy( held , desk );
+    const plan = await CheckinImport.copy( held , desk , Boolean( Checkin.me.is_owner ) );
     if ( this.turn === turn && CheckinScreens.desk === desk ) this.show( plan );
   },
 

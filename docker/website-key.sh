@@ -6,7 +6,7 @@
 #
 # The public half goes into website.key in config.yaml, and the running
 # server picks it up by itself. The private half is printed once: paste it into
-# Check-In Settings > Website key on an unlocked app computer, where it is
+# Settings > Website Key, as the owner on an unlocked app computer, where it is
 # sealed with the encryption key. Nothing else keeps it. Then run docker/run_site.sh
 # so the public website gets the public half.
 #

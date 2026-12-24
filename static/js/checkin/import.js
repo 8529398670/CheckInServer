@@ -33,8 +33,9 @@ const CheckinImport = {
 
   // held: what CheckinCopy.open answered. missing: records the app lacks, by
   // collection; asks: those that differ, where the app's stays unless the
-  // choice is ADD.
-  async copy( held , desk ) {
+  // choice is ADD. owner: whether this is the owner, whose settings are left
+  // out for anyone else.
+  async copy( held , desk , owner = true ) {
     const plan = { made_at: held.made_at , missing: {} , same: 0 , asks: [] , left: [] , merged: 0 };
     const records = held.records || {};
     const names = new Map( ( records.families || [] ).map( ( { id , data } ) => {
@@ -67,6 +68,10 @@ const CheckinImport = {
         } catch ( error ) {
           if ( !error.code ) throw error;
           plan.left.push( { name: collection === "settings" ? String( id ) : names.get( id ) || String( id ) , reason: "checkin_invalid" } );
+          continue;
+        }
+        if ( !owner && collection === "settings" && CheckinDesk.OWNER_SETTINGS.includes( id ) ) {
+          plan.left.push( { name: String( id ) , reason: "owner_only" } );
           continue;
         }
         const entry = { collection: collection , id: id , data: data , name: title( collection , id , data ) };

@@ -4,6 +4,8 @@
 //
 //   node scripts/check_rules.js
 "use strict";
+const fs = require( "fs" );
+const path = require( "path" );
 const { load } = require( "./checkin_page.js" );
 
 let failed = 0 , passed = 0;
@@ -122,11 +124,22 @@ async function main() {
   check( "a setting is checked" , refused( () => CheckinSettings.read( "printer.page_width" , "0.2" ) ) === "checkin_setting_float" && refused( () => CheckinSettings.read( "pickup.mode" , "maybe" ) ) === "checkin_setting_choice" && refused( () => CheckinSettings.read( "tag.logo" , "https://example.org/a.png" ) ) === "checkin_setting_picture" && refused( () => CheckinSettings.read( "time_zone" , "+05:00" ) ) === "checkin_setting_time_zone" && refused( () => CheckinSettings.read( "nothing" , 1 ) ) === "checkin_setting_unknown" );
   check( "the default look" , JSON.stringify( CheckinLook.of( values ) ) === JSON.stringify( CheckinLook.DEFAULT ) );
   check( "a look is checked" , refused( () => CheckinSettings.read( "qr.color" , "#ffe14d" ) ) === "checkin_setting_color" && refused( () => CheckinSettings.read( "qr.color" , "red" ) ) === "checkin_setting_color" && refused( () => CheckinSettings.read( "qr.dots" , "stars" ) ) === "checkin_setting_choice" && CheckinSettings.read( "qr.color" , "#1d4ed8" ) === "#1d4ed8" );
-  const odd = CheckinLook.read( { center: "icon" , color: "#ffffff" , dots: 3 , picture: "https://example.org/a.png" , corners: "square" , more: "x" } );
-  check( "a look from elsewhere" , JSON.stringify( odd ) === JSON.stringify( { ...CheckinLook.DEFAULT , center: "icon" , corners: "square" } ) && CheckinLook.read( null ).center === "cross" , odd );
-  for ( let count = 21; count <= 177; count += 4 ) for ( const aspect of [ 0.05 , 0.4 , 98 / 107 , 1 , 2.5 , 20 ] ) for ( const level of [ "M" , "Q" ] ) {
+  const odd = CheckinLook.read( { center: "none" , color: "#ffffff" , dots: 3 , picture: "https://example.org/a.png" , corners: "square" , more: "x" } );
+  check( "a look from elsewhere" , JSON.stringify( odd ) === JSON.stringify( { ...CheckinLook.DEFAULT , center: "none" , corners: "square" } ) && CheckinLook.read( null ).center === "icon" && CheckinLook.read( { center: "cross" } ).center === "icon" , odd );
+  for ( let count = 21; count <= 177; count += 4 ) for ( const aspect of [ 0.05 , 0.2 , 0.375 , 98 / 107 , 1 , 2 , 5 , 20 ] ) for ( const level of [ "M" , "Q" ] ) {
     const [ across , down ] = CheckinLook.hole( count , aspect , level );
-    check( "the hole for the picture" , across > 0 && across % 2 === 1 && down % 2 === 1 && across <= count - 14 && down <= count - 14 && across * down <= 0.4 * CheckinLook.LOSS[ level ] * count * count , [ count , aspect , level , across , down ] );
+    check( "the hole for the picture" , across > 0 && across % 2 === 1 && down % 2 === 1 && across <= count - 14 && down <= count - 14 && across * down <= 0.4 * CheckinLook.LOSS[ level ] * count * count && CheckinLook.lost( count , level , across , down ) <= 0.8 , [ count , aspect , level , across , down ] );
+  }
+  // The blocks are the ones that vendor/qrcode.js makes: [ how many , codewords , of them data ] , ...
+  const source = fs.readFileSync( path.join( __dirname , ".." , "static" , "vendor" , "qrcode.js" ) , "utf8" );
+  const table = source.slice( source.indexOf( "RS_BLOCK_TABLE = [" ) );
+  const rows = [ ...table.slice( 0 , table.indexOf( "];" ) ).matchAll( /^\s*\[([\d, ]+)\]/gm ) ].map( ( [ , row ] ) => row.split( "," ).map( Number ) );
+  check( "the versions" , rows.length === 160 , rows.length );
+  for ( let version = 1; version <= 40; version += 1 ) for ( const [ level , at ] of [ [ "M" , 1 ] , [ "Q" , 2 ] ] ) {
+    const row = rows[ ( version - 1 ) * 4 + at ];
+    let blocks = 0 , total = 0;
+    for ( let each = 0; each < row.length; each += 3 ) { blocks += row[ each ]; total += row[ each ] * row[ each + 1 ]; }
+    check( "the blocks" , CheckinLook.BLOCKS[ level ][ version - 1 ] === blocks && CheckinLook.CORRECTION[ level ][ version - 1 ] === row[ 1 ] - row[ 2 ] && CheckinLook.codewords( version * 4 + 17 ).total === total , [ version , level ] );
   }
   check( "only a printer and a name are a computer's own" , CheckinSettings.fields.filter( ( field ) => field.computer ).every( ( field ) => /^(printer|station)\./.test( field.path ) ) && CheckinSettings.ofId( "pickup-mode" ).path === "pickup.mode" && CheckinSettings.ofId( "station-name" ) === null );
 

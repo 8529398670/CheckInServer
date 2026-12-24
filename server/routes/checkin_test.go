@@ -141,6 +141,18 @@ func TestCheckinRoles( t *testing.T ) {
 	if status , reply = batch( t , user , mixed... ); status != 200 || statuses( reply ) != "200 403 403 403 403" { t.Errorf( "a user's mixed batch: %d %v" , status , reply ) }
 	if _ , reply = batch( t , admin , remove( "families" , "b" , nil ) , remove( "visits" , "c" , 2 ) ); statuses( reply ) != "200 200" { t.Errorf( "an admin's deletes: %v" , reply ) }
 
+	// The public website's settings are the owner's. An admin's API key syncs them.
+	owner_id , _ := models.OwnerID( fixture.store )
+	for _ , id := range []string{ "site-public_url" , "website-key" } {
+		if _ , reply = batch( t , admin , checkin.set( "settings" , id , 0 ) , checkin.set( "settings" , "other-" + id , 0 ) ); statuses( reply ) != "403 200" { t.Errorf( "another admin set %s: %v" , id , reply ) }
+		if _ , reply = batch( t , fixture.signIn( t , owner_id ) , checkin.set( "settings" , id , 0 ) ); statuses( reply ) != "200" { t.Errorf( "the owner set %s: %v" , id , reply ) }
+		if _ , reply = batch( t , admin , remove( "settings" , id , nil ) ); statuses( reply ) != "403" { t.Errorf( "another admin deleted %s: %v" , id , reply ) }
+	}
+
+	key , _ , err := models.IssueAPIKey( fixture.store , admin_account.ID , "sync" , models.RoleAdmin , 0 )
+	if err != nil { t.Fatal( err ) }
+	if _ , reply = fixture.withKey( t , key , http.MethodPost , "/api/checkin/docs/batch" , fiber.Map{ "ops": []fiber.Map{ checkin.set( "settings" , "website-key" , versionAt( t , fixture.store , "settings" , "website-key" ) ) } } ); statuses( reply ) != "200" { t.Errorf( "syncing the website key: %v" , reply ) }
+
 	without := checkin.set( "families" , "f" , 0 )
 	delete( without , "if_version" )
 	if _ , reply = batch( t , admin , without ); result( reply , 0 )[ "error" ] != "if_version_required" { t.Errorf( "a write with no version: %v" , reply ) }
