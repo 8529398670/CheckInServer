@@ -39,6 +39,8 @@ scripts/run.sh
 
 builds it and runs it at http://127.0.0.1:28417, with its settings in
 `config/config.yaml`. `scripts/login.sh` prints a login link.
+`scripts/install.sh` (`scripts\install.bat` on Windows) builds it and installs it
+for your account, so that it starts by itself from then on.
 
 | Command | What it checks |
 |---|---|

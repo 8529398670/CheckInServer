@@ -3,11 +3,13 @@ package service
 import (
 	bytes "bytes"
 	xml "encoding/xml"
+	errors "errors"
 	fmt "fmt"
 	log "log"
 	os "os"
 	filepath "path/filepath"
 	strings "strings"
+	time "time"
 )
 
 // Started again if it crashes, not if it was told to stop.
@@ -53,13 +55,27 @@ func ( program Program ) Start() ( err error ) {
 	return
 }
 
+// stopWait is longer than the server takes to finish what it is doing.
+const stopWait = 30 * time.Second
+
+// loaded says whether launchd has it, running or still stopping.
+func ( program Program ) loaded() ( is bool ) {
+	_ , err := run( "launchctl" , "print" , domain() + "/" + program.agent() )
+	is = err == nil
+	return
+}
+
 func ( program Program ) Remove() ( err error ) {
 	path , err := program.agentPath()
 	if err != nil { return }
-	if _ , missing := run( "launchctl" , "print" , domain() + "/" + program.agent() ); missing == nil {
-		// It may say it is still stopping, which is fine.
-		if _ , err = run( "launchctl" , "bootout" , domain() + "/" + program.agent() ); err != nil && strings.Contains( err.Error() , "in progress" ) { err = nil }
+	if program.loaded() {
+		// It may say it is still stopping, or that it just ended.
+		if _ , err = run( "launchctl" , "bootout" , domain() + "/" + program.agent() ); err != nil && ( strings.Contains( err.Error() , "in progress" ) || strings.Contains( err.Error() , "No such process" ) ) { err = nil }
 		if err != nil { return }
+		// launchd refuses to start it again until it has let go of it.
+		for until := time.Now().Add( stopWait ); program.loaded(); time.Sleep( 100 * time.Millisecond ) {
+			if time.Now().After( until ) { return errors.New( "the copy that is running did not stop" ) }
+		}
 	}
 	if err = os.Remove( path ); os.IsNotExist( err ) { err = nil }
 	return

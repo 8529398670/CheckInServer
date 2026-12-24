@@ -17,6 +17,11 @@ and check that the computer can print to it.
    on, and adds a Check In icon. It asks for no administrator password. The
    programs are not signed, so Windows or macOS may ask whether to run one that
    was downloaded.
+
+   From a checkout of this repository, on a computer with
+   [Go](https://go.dev/dl/), one command builds it and installs it:
+   `scripts/install.sh`, or `scripts\install.bat` on Windows. Run it again to
+   update.
 2. The browser opens, signed in as the owner. Under **Encryption Key**, make
    the key and save a copy of it somewhere safe, away from this computer.
    Nobody can read the families without it.
@@ -25,6 +30,10 @@ and check that the computer can print to it.
    **Print a Test Tag**. The defaults fit a DYMO 2.25 x 4 inch name tag.
 
 It is then at http://127.0.0.1:28417, and only this computer can open it.
+
+After a restart it starts by itself: at sign-in on Windows and macOS, and before
+that on Linux with systemd. For a Windows or macOS computer that must come back
+with nobody there, switch on the system's automatic sign-in.
 
 | Command | What it does |
 |---|---|
