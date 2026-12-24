@@ -46,11 +46,15 @@ const CheckinHosted = {
 		return this.now.unsent || this.now.held || !this.now.last_sync ? "syncing" : "synced";
 	},
 
+	overdue( last ) {
+		return !last || Date.now() - new Date( last ) > this.quietMs;
+	},
+
 	// Whether someone should look at it.
 	attention() {
 		if ( !this.on || !this.now.problem ) return false;
 		if ( ![ "sync_unreachable" , "sync_busy" ].includes( this.now.problem ) ) return true;
-		return !this.now.last_sync || Date.now() - new Date( this.now.last_sync ) > this.quietMs;
+		return this.overdue( this.now.last_sync );
 	},
 
 	paint() {

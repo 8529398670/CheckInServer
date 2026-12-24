@@ -281,7 +281,7 @@ const Checkin = {
       // The stream dropped while all was quiet: try the server now, so an
       // unreachable one shows as offline instead of synced.
       if ( this.settled && this.settled.live && !status.live && status.state === "idle" ) store.sync.sync();
-      this.settled = status;
+      this.settled = this.steady( status );
       if ( this.replacedHere() && !before ) App.showError( I18n.get( "errors.checkin_key_replaced" ) );
       this.paintStatus();
       this.refreshSync();
@@ -322,6 +322,13 @@ const Checkin = {
     await store.close();
   },
 
+  // Locking with nothing to follow, as takeNewKey has: the time to load the
+  // screens that a start without the server left out.
+  async lockUp() {
+    await this.lock( true );
+    if ( Fresh.partial && Fresh.safe() ) window.location.reload();
+  },
+
   used( now ) {
     if ( !this.store && !now ) return;
     // Back after a night with the lid closed: locked, not refreshed.
@@ -336,7 +343,7 @@ const Checkin = {
     let last = this.lastUsed;
     try { last = Math.max( last , Number( window.localStorage.getItem( this.activeKey ) ) || 0 ); } catch ( error ) { /* this tab's own */ }
     if ( Date.now() - last < this.idleMs ) return false;
-    this.lock( true );
+    this.lockUp();
     return true;
   },
 
@@ -350,8 +357,9 @@ const Checkin = {
     try {
       me = await Api.me();
     } catch ( error ) {
-      // Without a status it never reached the server, which is no sync problem.
-      throw Object.assign( error , { status: error.status || 0 } );
+      // No answer, or a proxy's own page for a server that is away: offline,
+      // which is no sync problem.
+      throw Object.assign( error , { status: Offline.away( error ) ? 0 : error.status } );
     }
     if ( !me.authenticated ) {
       Api.sessionEnded();
@@ -539,7 +547,7 @@ const Checkin = {
   // The lock in the top bar locks an open checkin. While it is locked, it goes
   // to where the PIN is asked for.
   onLock() {
-    if ( this.state === "open" ) return this.lock( true );
+    if ( this.state === "open" ) return this.lockUp();
     if ( Dom.get( "checkin-gate" ).hidden ) Nav.show( "check-in" );
     this.paint();
   },
@@ -588,6 +596,15 @@ const Checkin = {
   // first, this computer takes the hosted app's key.
   connecting() {
     return this.state === "no_key" && Boolean( this.setup ) && !this.setup.ready && CheckinHosted.local && App.isAdmin( this.me );
+  },
+
+  // status, but a sync that failed stands as failed until one succeeds: each
+  // new try passes through "syncing", and through "idle" when another tab has
+  // the turn, which would make the top bar flash.
+  steady( status ) {
+    const before = this.settled && this.settled.state;
+    const trying = [ "syncing" , "elsewhere" , "idle" ].includes( status.state ) && status.error;
+    return trying && [ "offline" , "error" ].includes( before ) ? { ...status , state: before } : status;
   },
 
   // One word for how things stand, for the top bar and the Sync screen.
@@ -639,10 +656,12 @@ const Checkin = {
     Dom.show( Dom.get( "sync-reason" ) , reason !== "" );
     Dom.show( Dom.get( "sync-new-key" ) , this.replacedHere() );
     // The Sync link and the bar's status are there only when something needs
-    // a look: no server, a problem, changes not sent yet, conflicts to read,
+    // a look: no server for a day, a problem, changes not sent yet, conflicts to read,
     // or records that did not open. An admin always has the link, to switch
     // offline mode. Its screen stays at /sync either way.
-    const attention = this.state === "open" && ( [ "offline" , "problem" ].includes( this.standing() ) || CheckinHosted.attention() || waiting > 0
+    const here = this.standing();
+    const away = here === "offline" && CheckinHosted.overdue( this.settled.last_sync );
+    const attention = this.state === "open" && ( away || here === "problem" || CheckinHosted.attention() || waiting > 0
       || this.noteCount > 0 || ( this.desk && this.desk.broken > 0 ) || this.replacedHere() );
     Dom.show( Dom.get( "checkin-bar-link" ) , attention );
     Dom.show( document.querySelector( '#sidebar-nav [data-nav="sync"]' ) , attention || Nav.current() === "sync" || ( CheckinHosted.local && App.isAdmin( this.me ) ) );
