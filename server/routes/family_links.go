@@ -1,0 +1,97 @@
+package routes
+
+import (
+	regexp "regexp"
+	time "time"
+
+	fiber "github.com/gofiber/fiber/v3"
+
+	apidoc "github.com/8529398670/CheckInServer/server/apidoc"
+	models "github.com/8529398670/CheckInServer/server/models"
+)
+
+// The computers' side of families' private links (models/family_link.go). The
+// website's side is server/website.
+
+var (
+	familyLinkID     = regexp.MustCompile( `^[0-9a-f]{32}$` )
+	familyLinkMark   = regexp.MustCompile( `^[0-9a-f]{24}$` )
+	familyLinkSealed = regexp.MustCompile( `^[A-Za-z0-9_-]+$` )
+)
+
+type familyLinkRow struct {
+	ID          string `json:"id" jsonschema_description:"Worked out from the link's secret, which the server never gets."`
+	Mark        string `json:"mark" jsonschema_description:"Changes when the card does."`
+	Edit        string `json:"edit" jsonschema_description:"What the family changed, sealed, or empty."`
+	EditVersion int64  `json:"edit_version" jsonschema_description:"Goes up each time the family saves."`
+}
+
+func ( familyLinkRow ) APIName() ( name string ) { name = "FamilyLink"; return }
+
+type familyLinksReply struct {
+	Links []familyLinkRow `json:"links"`
+}
+
+// @route("GET /api/checkin/links", summary="Families' private links",
+//     tag="Checkin", feature="checkin", errors=(409,),
+//     description="Every link the public website knows, with what its family changed there and the desk has not "
+//         "answered. Sealed: only an unlocked app opens it.",
+//     mcp_http="Sealed cards, which no agent can open. Another copy of this app passes them on.",
+// )
+func ( handlers *Handlers ) listFamilyLinks( c fiber.Ctx , in *apidoc.None ) ( reply *familyLinksReply , err error ) {
+	if _ , err = handlers.checkinOpen( c ); err != nil { return }
+	forwards , err := handlers.forwardsLinks( c )
+	if err != nil { return }
+	if forwards { return handlers.hostedLinks() }
+	links , err := models.ListFamilyLinks( handlers.store( c ) )
+	if err != nil { return }
+	reply = &familyLinksReply{ Links: []familyLinkRow{} }
+	for _ , link := range links { reply.Links = append( reply.Links , familyLinkRow{ ID: link.ID , Mark: link.Mark , Edit: link.Edit , EditVersion: link.EditVersion } ) }
+	return
+}
+
+type familyCardRow struct {
+	ID      string `json:"id"`
+	Card    string `json:"card" jsonschema_description:"What the family may see, sealed."`
+	Mark    string `json:"mark"`
+	Answers int64  `json:"answers,omitempty" jsonschema:"minimum=0" jsonschema_description:"The edit_version the desk answered: that edit is dropped, and a newer one stays."`
+}
+
+func ( familyCardRow ) APIName() ( name string ) { name = "FamilyCard"; return }
+
+type familyCardsRequest struct {
+	Cards  []familyCardRow `json:"cards,omitempty" jsonschema:"maxItems=100" error:"cards must be at most 100"`
+	Remove []string        `json:"remove,omitempty" jsonschema:"maxItems=100" jsonschema_description:"Links that no longer open anything." error:"remove must be at most 100 ids"`
+}
+
+// @route("POST /api/checkin/links", summary="Give the website families' info",
+//     tag="Checkin", feature="checkin", errors=(409,),
+//     description="Keeps cards and forgets links, all or nothing. Safe to send again.",
+//     mcp_http="Sealed cards, which no agent can open. Another copy of this app passes them on.",
+// )
+func ( handlers *Handlers ) putFamilyLinks( c fiber.Ctx , in *familyCardsRequest ) ( reply *okReply , err error ) {
+	if _ , err = handlers.checkinOpen( c ); err != nil { return }
+	cards := []models.FamilyCard{}
+	for _ , card := range in.Cards {
+		if familyLinkID.MatchString( card.ID ) == false || familyLinkMark.MatchString( card.Mark ) == false || len( card.Card ) > models.FamilyLinkMaxBytes || familyLinkSealed.MatchString( card.Card ) == false {
+			err = refuse( fiber.StatusBadRequest , "bad_card" )
+			return
+		}
+		cards = append( cards , models.FamilyCard( card ) )
+	}
+	for _ , id := range in.Remove {
+		if familyLinkID.MatchString( id ) == false {
+			err = refuse( fiber.StatusBadRequest , "bad_card" )
+			return
+		}
+	}
+	forwards , err := handlers.forwardsLinks( c )
+	if err != nil { return }
+	if forwards {
+		if err = handlers.Upstream.PutLinks( fiber.Map{ "cards": in.Cards , "remove": in.Remove } ); err != nil { return nil , syncRefusal( err ) }
+		return &okReply{ Ok: true } , nil
+	}
+	if err = models.PutFamilyCards( handlers.store( c ) , cards , in.Remove , time.Now().UTC() ); err != nil { return }
+	reply = &okReply{ Ok: true }
+	return
+}

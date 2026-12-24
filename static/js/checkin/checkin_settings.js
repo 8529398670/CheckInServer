@@ -1,0 +1,286 @@
+// The app's own settings (CheckinSettings in rules.js). An admin changes
+// what everyone shares; a computer's own can be changed by whoever uses it.
+const CheckinSettingsScreen = CheckinScreens.add( {
+  view: "checkin-settings",
+  inputs: new Map(),
+
+  init() {
+    Dom.onPress( Dom.get( "checkin-printer-test" ) , () => this.test() );
+    Dom.onSubmit( Dom.get( "checkin-settings-form" ) , ( event ) => this.save( event ) );
+    Dom.onSubmit( Dom.get( "website-key-form" ) , ( event ) => this.saveKey( event ) );
+  },
+
+  open() {
+    if ( !this.editing() ) this.paint();
+    this.paintKey();
+    this.findPrinters();
+  },
+  refresh() {
+    if ( !this.editing() ) this.paint();
+    this.paintKey();
+  },
+
+  clear() {
+    this.inputs.clear();
+    Dom.clear( Dom.get( "checkin-settings-fields" ) );
+  },
+
+  // ---- the website key (phone_code.js) --------------------------------------
+
+  // Whether the app's key is the pair of the public half in config.yaml,
+  // which only the server knows. Offline, it says what it can.
+  async paintKey() {
+    const { desk } = CheckinScreens , key = desk.websiteKey;
+    Dom.show( Dom.get( "website-key-card" ) , CheckinScreens.admin );
+    if ( !CheckinScreens.admin ) return;
+    const status = await Api.checkinStatus().catch( () => null );
+    if ( CheckinScreens.desk !== desk ) return;
+    const config = status ? status.website_key || "" : null;
+    const state = config === null ? ( key ? "website_key_unchecked" : "website_key_needed" )
+      : config === "" ? ( key ? "website_key_orphan" : "website_key_none" )
+      : !key ? "website_key_needed"
+      : key.public === config ? "website_key_ok" : "website_key_differs";
+    this.configKey = config;
+    Dom.text( Dom.get( "website-key-state" ) , CheckinScreens.text( state ) );
+    Dom.show( Dom.get( "website-key-form" ) , config !== null && config !== "" && ( !key || key.public !== config ) );
+  },
+
+  async saveKey( event ) {
+    event.preventDefault();
+    const { desk } = CheckinScreens , field = Dom.get( "website-key-private" );
+    if ( !this.configKey ) return;
+    if ( desk.websiteKey && !await Dom.confirm( CheckinScreens.text( "website_key_confirm" ) ) ) return;
+    if ( CheckinScreens.desk !== desk || !await CheckinScreens.save( "" , () => desk.setWebsiteKey( field.value , this.configKey ) ) || CheckinScreens.desk !== desk ) return;
+    field.value = "";
+    await this.paintKey();
+    Dom.toast( CheckinScreens.text( "website_key_saved" ) , "ok" );
+  },
+
+  // ---- the printer ----------------------------------------------------------
+
+  // Offers the printers that the app or the print helper knows, or says that
+  // neither prints here. The one chosen keeps its place when the computer
+  // renames it: it is found by its model and serial number
+  // (server/printing/printers.go).
+  // Asking also makes the browser ask its own question, whether the page may
+  // reach this computer, here rather than with a family waiting.
+  async findPrinters() {
+    const state = Dom.get( "checkin-printer-state" );
+    const at = this.inputs.get( "printer.printer_name" );
+    Dom.text( state , CheckinScreens.text( "printer_looking" ) );
+    let answer = null , text;
+    try {
+      answer = await CheckinPrinter.status( at ? at.start : "" );
+      text = answer === null ? CheckinScreens.text( "printer_no_helper" ) : CheckinScreens.count( "printer_found" , answer.printers.length );
+    } catch ( error ) {
+      text = CheckinPrinter.reason( error );
+    }
+    Dom.text( state , text );
+    this.listPrinters( answer ? answer.printers : [] );
+    if ( !at || !answer ) return;
+    const chosen = at.input.value;
+    const pinned = answer.pinned || null;
+    // The saved choice keeps its own value, under the name it has now.
+    const options = answer.printers.map( ( each ) => this.printerOption( pinned && each.pin === pinned.pin && at.start ? at.start : each.pin , each ) );
+    if ( at.start && !pinned ) options.push( this.printerOption( at.start , null ) );
+    at.input.replaceChildren( this.printerOption( "" , null ) , ...options );
+    at.input.value = chosen;
+    if ( at.input.value !== chosen ) at.input.value = at.start;
+  },
+
+  // Lists what was found: each printer's model, what finds it
+  // again after a rename, and the paper loaded in it.
+  listPrinters( printers ) {
+    const list = Dom.get( "checkin-printer-list" );
+    const inches = ( size ) => Math.round( size * 100 ) / 100;
+    const paper = ( each ) => ( each.paper || [] ).map( ( one ) => inches( one.width ) + " x " + inches( one.height ) + " in" ).join( ", " );
+    list.replaceChildren( ...printers.map( ( each ) => Dom.el( "li" , { text: CheckinScreens.text( "printer_detail" , {
+      name: each.name,
+      model: each.model || CheckinScreens.text( "printer_unknown_model" ),
+      id: each.serial || CheckinScreens.text( "printer_no_id" ),
+      paper: paper( each ) || CheckinScreens.text( "printer_paper_unknown" ),
+    } ) } ) ) );
+    Dom.show( list , printers.length > 0 );
+  },
+
+  // An option of the printer list. each: a printer that was found, or null
+  // for one it does not see now.
+  printerOption( pin , each ) {
+    let text = CheckinScreens.text( "printer_none" );
+    if ( pin && each ) text = CheckinScreens.text( each.default ? "printer_default" : "printer_named" , { name: each.name , model: each.model || "" } ).replace( " ()" , "" );
+    if ( pin && !each ) text = CheckinScreens.text( "printer_missing" , { name: CheckinPrinter.pinName( pin ) } );
+    return Dom.el( "option" , { text: text , attrs: { value: pin } } );
+  },
+
+  // Prints a tag of nobody, with what the form says now, saved or not.
+  async test() {
+    const { values } = CheckinScreens;
+    const now = { ...values };
+    try {
+      Object.entries( this.edits() ).forEach( ( [ path , raw ] ) => { now[ path ] = CheckinSettings.read( path , raw ); } );
+    } catch ( error ) {
+      this.wrong( error );
+      return;
+    }
+    try {
+      if ( await CheckinPrinter.print( [ CheckinPrinter.sample() ] , now ) === "printer" ) Dom.toast( CheckinScreens.count( "printed" , 1 ) , "ok" );
+    } catch ( error ) {
+      App.showError( CheckinPrinter.reason( error ) );
+    }
+    this.findPrinters();
+  },
+
+  // Says what is wrong with a setting, beside it.
+  wrong( error ) {
+    const at = this.inputs.get( error.path );
+    const text = Dom.worded( error ).replace( "{low}" , error.low ).replace( "{high}" , error.high );
+    if ( !at ) return App.showError( text );
+    Dom.fieldError( at.input.node || at.input , text );
+    at.input.focus();
+  },
+
+  read( path ) {
+    const { input , cards , picture } = this.inputs.get( path );
+    if ( picture ) return input.value;
+    return cards ? input.querySelector( "input:checked" ).value : input.value;
+  },
+
+  edits() {
+    return Object.fromEntries( Array.from( this.inputs ).filter( ( [ path , { input , start } ] ) => !input.disabled && this.read( path ) !== start ).map( ( [ path ] ) => [ path , this.read( path ) ] ) );
+  },
+
+  editing() { return Object.keys( this.edits() ).length > 0; },
+
+  paint() {
+    const { values , admin } = CheckinScreens;
+    this.inputs.clear();
+    const sections = new Map();
+    CheckinSettings.fields.forEach( ( field ) => {
+      if ( !sections.has( field.section ) ) sections.set( field.section , [] );
+      sections.get( field.section ).push( this.field( field , values[ field.path ] , admin ) );
+    } );
+    Dom.swap( Dom.get( "checkin-settings-fields" ) , ...Array.from( sections , ( [ section , cells ] ) => Dom.el( "fieldset" , { class: "mb-4" , children: [
+      Dom.el( "legend" , { class: "h5" , text: CheckinScreens.text( "section_" + section ) } ),
+      Dom.el( "div" , { class: "row g-3" , children: cells } ),
+    ] } ) ) );
+  },
+
+  // A choice as cards: each with its name and, line by line, what it means.
+  cards( { path , choices , def } , name , id , help , value , disabled ) {
+    const holder = Dom.el( "fieldset" , { class: "checkin-options" , children: choices.map( ( each ) => {
+      const radio = Dom.el( "input" , { class: "form-check-input" , attrs: { type: "radio" , name: id , id: id + "-" + each , value: each , "aria-describedby": id + "-" + each + "-means" } } );
+      radio.checked = each === value;
+      const title = Dom.el( "span" , { class: "checkin-option-name" , children: [ radio , Dom.el( "span" , { text: CheckinScreens.text( "choice_" + name + "_" + each ) } ) ] } );
+      if ( each === def ) title.append( Dom.el( "span" , { class: "checkin-pill" , text: CheckinScreens.text( "choice_default" ) } ) );
+      const means = CheckinScreens.text( "means_" + name + "_" + each ).trim().split( "\n" );
+      return Dom.el( "label" , { class: "checkin-option" , attrs: { for: radio.id } , children: [ title , Dom.el( "span" , { class: "checkin-option-means" , attrs: { id: id + "-" + each + "-means" } , children: means.map( ( line ) => Dom.el( "span" , { text: line } ) ) } ) ] } );
+    } ) } );
+    holder.prepend( Dom.el( "legend" , { class: "form-label" , text: CheckinScreens.text( "setting_" + name ) } ) , ...( help ? [ Dom.el( "div" , { class: "form-text" , text: help } ) ] : [] ) );
+    holder.disabled = disabled;
+    this.inputs.set( path , { input: holder , start: value , cards: true } );
+    return Dom.el( "div" , { class: "col-12" , children: [ holder ] } );
+  },
+
+  // A picture: what is chosen is made small enough for a tag, and kept as the
+  // address of its own data. "" is none.
+  WIDEST: 600,
+  picture( path , name , id , help , value , disabled ) {
+    const shown = Dom.el( "img" , { class: "checkin-logo" , attrs: { alt: CheckinScreens.text( "logo_label" ) } } );
+    const file = Dom.el( "input" , { class: "form-control" , attrs: { id: id , type: "file" , accept: "image/*" , "aria-describedby": id + "-help" } } );
+    const none = CheckinScreens.button( CheckinScreens.text( "logo_remove" ) , () => put( "" ) , { class: "btn-sm" } );
+    const at = { input: file , start: value , picture: true };
+    // What a file field answers is only its name.
+    const held = { value: value };
+    at.input = { get value() { return held.value; } , get disabled() { return file.disabled; } , node: file , focus: () => file.focus() };
+    const put = ( next ) => {
+      held.value = next;
+      if ( next ) shown.src = next;
+      Dom.show( shown , next !== "" );
+      Dom.show( none , next !== "" && !disabled );
+      if ( !next ) file.value = "";
+    };
+    file.addEventListener( "change" , async () => {
+      if ( !file.files.length ) return;
+      try {
+        put( await this.small( file.files[ 0 ] ) );
+      } catch ( error ) {
+        file.value = "";
+        Dom.fieldError( file , I18n.get( "errors.checkin_setting_picture" ) );
+      }
+    } );
+    file.disabled = disabled;
+    put( value );
+    this.inputs.set( path , at );
+    return Dom.el( "div" , { class: "col-12" , children: [
+      Dom.el( "label" , { class: "form-label" , text: CheckinScreens.text( "setting_" + name ) , attrs: { for: id } } ),
+      Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-3" , children: [ shown , file , none ] } ),
+      Dom.el( "div" , { class: "form-text" , text: help , attrs: { id: id + "-help" } } ),
+    ] } );
+  },
+
+  // A PNG no wider or higher than WIDEST, smaller still if it is too big to
+  // keep.
+  async small( file ) {
+    const picture = await createImageBitmap( file );
+    for ( let most = this.WIDEST; most >= 100; most = Math.round( most * 0.75 ) ) {
+      const scale = Math.min( 1 , most / Math.max( picture.width , picture.height ) );
+      const canvas = Dom.el( "canvas" );
+      canvas.width = Math.max( 1 , Math.round( picture.width * scale ) );
+      canvas.height = Math.max( 1 , Math.round( picture.height * scale ) );
+      canvas.getContext( "2d" ).drawImage( picture , 0 , 0 , canvas.width , canvas.height );
+      const address = canvas.toDataURL( "image/png" );
+      if ( address.length <= CheckinSettings.PICTURE_MAX ) return address;
+    }
+    throw CheckinRules.fail( "checkin_setting_picture" );
+  },
+
+  field( field , value , admin ) {
+    const { path , kind , computer , low , high , choices } = field;
+    const name = path.replaceAll( "." , "_" );
+    const id = "checkin-setting-" + name.replaceAll( "_" , "-" );
+    const help = CheckinScreens.text( "help_" + name );
+    const printer = path === "printer.printer_name";
+    const disabled = App.currentUser.role === "viewer" || ( !admin && !computer );
+    if ( kind === "picture" ) return this.picture( path , name , id , help , value , disabled );
+    if ( field.cards ) return this.cards( field , name , id , help , value , disabled );
+    let input;
+    if ( kind === "choice" ) input = Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: choices.map( ( each ) => Dom.el( "option" , { text: CheckinScreens.text( "choice_" + name + "_" + each ) , attrs: { value: each } } ) ) } );
+    // Filled in by findPrinters, from what the print helper sees.
+    else if ( printer ) input = Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: [ this.printerOption( "" , null ) , ...( value ? [ this.printerOption( value , null ) ] : [] ) ] } );
+    else input = Dom.el( "input" , { class: "form-control" , attrs: { id: id , type: kind === "text" ? "text" : "number" , autocomplete: "off" } } );
+    input.value = value;
+    if ( kind === "int" || kind === "float" ) Object.assign( input , { min: low , max: high , step: kind === "int" ? 1 : "any" } );
+    input.disabled = disabled;
+    if ( help ) input.setAttribute( "aria-describedby" , id + "-help" );
+    this.inputs.set( path , { input: input , start: input.value } );
+    const label = Dom.el( "label" , { class: "form-label" , text: CheckinScreens.text( "setting_" + name ) , attrs: { for: id } } );
+    return Dom.el( "div" , { class: "col-md-6" , children: [
+      label,
+      input,
+      ...( help ? [ Dom.el( "div" , { class: "form-text" , text: help , attrs: { id: id + "-help" } } ) ] : [] ),
+    ] } );
+  },
+
+  async save( event ) {
+    event.preventDefault();
+    const { desk } = CheckinScreens;
+    const edits = this.edits();
+    const before = Object.fromEntries( Object.keys( edits ).map( ( path ) => [ path , CheckinScreens.values[ path ] ] ) );
+    if ( !Object.keys( edits ).length ) {
+      Dom.toast( I18n.get( "ui.unchanged" ) , "ok" );
+      return;
+    }
+    if ( CheckinScreens.desk !== desk ) return;
+    const set = async ( values ) => {
+      await desk.saveSettings( values );
+      if ( CheckinScreens.desk === desk ) this.paint();
+    };
+    try {
+      await Undo.run( { label: CheckinScreens.text( "undo_settings" ) , toast: true , do: () => set( edits ) , undo: () => set( before ) } );
+    } catch ( error ) {
+      this.wrong( error );
+      return;
+    }
+    Undo.saved( Dom.get( "checkin-settings-form" ) );
+  },
+} );

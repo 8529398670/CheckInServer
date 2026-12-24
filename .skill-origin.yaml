@@ -1,0 +1,12 @@
+# Written by the skill that scaffolded this app; `webserver-upgrade` reads and
+# updates it. Commit it: it is how an update knows where this app started.
+skill: go-webserver
+commit: 3a28c7fce2acdff58b015efbd7f911e9d2c57b20
+project_name: "Check In"
+slug: check-in-server
+module_path: github.com/8529398670/CheckInServer
+port: 28417
+features: [api_keys, mcp, webhooks, invite_links, two_factor, metrics, backups]
+# Removed from this app on purpose; a template update must not bring them back.
+pruned: [instances, instance_admin, owner_seat, service_accounts, portal, account_transfer, account_move, user_data_copy, user_data_mirror, files, passwords]
+tests: false
