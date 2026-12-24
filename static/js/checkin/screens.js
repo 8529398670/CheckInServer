@@ -71,6 +71,20 @@ const CheckinScreens = {
 
   ...CheckinPieces,
 
+  // Whether a part that folds was left open is this browser's. Until then it
+  // is as index.html has it. toggled() runs when it opens or shuts, unlocked.
+  rememberOpen( part , toggled ) {
+    const key = "checkin-open-" + part.id;
+    try {
+      const left = window.localStorage.getItem( key );
+      if ( left !== null ) part.open = left === "1";
+    } catch ( error ) { /* as it is */ }
+    part.addEventListener( "toggle" , () => {
+      try { window.localStorage.setItem( key , part.open ? "1" : "0" ); } catch ( error ) { /* not remembered */ }
+      if ( toggled && this.desk ) toggled();
+    } );
+  },
+
   // What a field of a record is called. One inside a list (children.<id>.notes)
   // goes by the list's name.
   fieldText( path ) {

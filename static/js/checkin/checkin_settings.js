@@ -1,14 +1,24 @@
 // The app's own settings (CheckinSettings in rules.js). An admin changes
 // what everyone shares; a computer's own can be changed by whoever uses it.
+// Each section is a card that folds away, with a form and a Save of its own.
 const CheckinSettingsScreen = CheckinScreens.add( {
   view: "checkin-settings",
   inputs: new Map(),
+  // Section -> its card.
+  cardOf: new Map(),
+  // What the last look for printers answered, and the choice it was about.
+  found: null,
 
   init() {
     Dom.onPress( Dom.get( "checkin-printer-test" ) , () => this.test() );
-    Dom.onSubmit( Dom.get( "checkin-settings-form" ) , ( event ) => this.save( event ) );
+    Dom.all( "[data-settings]" ).forEach( ( card ) => {
+      this.cardOf.set( card.dataset.settings , card );
+      CheckinScreens.rememberOpen( card );
+      Dom.onSubmit( card.querySelector( "form" ) , ( event ) => this.save( event , card.dataset.settings ) );
+      card.addEventListener( "input" , () => this.changed() );
+    } );
+    CheckinScreens.rememberOpen( Dom.get( "website-key-card" ) );
     Dom.onSubmit( Dom.get( "website-key-form" ) , ( event ) => this.saveKey( event ) );
-    Dom.get( "checkin-settings-fields" ).addEventListener( "input" , () => this.showLook() );
   },
 
   open() {
@@ -24,7 +34,9 @@ const CheckinSettingsScreen = CheckinScreens.add( {
   clear() {
     this.inputs.clear();
     this.lookAt = null;
-    Dom.clear( Dom.get( "checkin-settings-fields" ) );
+    this.found = null;
+    this.cardOf.forEach( ( card ) => Dom.clear( card.querySelector( "[data-fields]" ) ) );
+    this.markUnsaved();
   },
 
   // ---- the website key (phone_code.js) --------------------------------------
@@ -44,7 +56,9 @@ const CheckinSettingsScreen = CheckinScreens.add( {
       : key.public === config ? "website_key_ok" : "website_key_differs";
     this.configKey = config;
     Dom.text( Dom.get( "website-key-state" ) , CheckinScreens.text( state ) );
-    Dom.show( Dom.get( "website-key-form" ) , config !== null && config !== "" && ( !key || key.public !== config ) );
+    const wanted = config !== null && config !== "" && ( !key || key.public !== config );
+    Dom.show( Dom.get( "website-key-form" ) , wanted );
+    Dom.show( Dom.get( "website-key-wanted" ) , wanted );
   },
 
   async saveKey( event ) {
@@ -69,17 +83,27 @@ const CheckinSettingsScreen = CheckinScreens.add( {
   async findPrinters() {
     const state = Dom.get( "checkin-printer-state" );
     const at = this.inputs.get( "printer.printer_name" );
+    const asked = at ? at.start : "";
     Dom.text( state , CheckinScreens.text( "printer_looking" ) );
     let answer = null , text;
     try {
-      answer = await CheckinPrinter.status( at ? at.start : "" );
+      answer = await CheckinPrinter.status( asked );
       text = answer === null ? CheckinScreens.text( "printer_no_helper" ) : CheckinScreens.count( "printer_found" , answer.printers.length );
     } catch ( error ) {
       text = CheckinPrinter.reason( error );
     }
     Dom.text( state , text );
     this.listPrinters( answer ? answer.printers : [] );
-    if ( !at || !answer ) return;
+    this.found = { asked: asked , answer: answer };
+    this.offerPrinters();
+  },
+
+  // Puts the printers that were found in the field, unless they were asked for
+  // with another choice saved.
+  offerPrinters() {
+    const at = this.inputs.get( "printer.printer_name" );
+    if ( !at || !this.found || !this.found.answer || this.found.asked !== at.start ) return;
+    const { answer } = this.found;
     const chosen = at.input.value;
     const pinned = answer.pinned || null;
     // The saved choice keeps its own value, under the name it has now.
@@ -88,6 +112,7 @@ const CheckinSettingsScreen = CheckinScreens.add( {
     at.input.replaceChildren( this.printerOption( "" , null ) , ...options );
     at.input.value = chosen;
     if ( at.input.value !== chosen ) at.input.value = at.start;
+    this.markUnsaved();
   },
 
   // Lists what was found: each printer's model, what finds it
@@ -132,11 +157,12 @@ const CheckinSettingsScreen = CheckinScreens.add( {
     this.findPrinters();
   },
 
-  // Says what is wrong with a setting, beside it.
+  // Says what is wrong with a setting, beside it, in its card opened.
   wrong( error ) {
     const at = this.inputs.get( error.path );
     const text = Dom.worded( error ).replace( "{low}" , error.low ).replace( "{high}" , error.high );
     if ( !at ) return App.showError( text );
+    this.cardOf.get( this.sectionOf( error.path ) ).open = true;
     Dom.fieldError( at.input.node || at.input , text );
     at.input.focus();
   },
@@ -147,25 +173,45 @@ const CheckinSettingsScreen = CheckinScreens.add( {
     return cards ? input.querySelector( "input:checked" ).value : input.value;
   },
 
-  edits() {
-    return Object.fromEntries( Array.from( this.inputs ).filter( ( [ path , { input , start } ] ) => !input.disabled && this.read( path ) !== start ).map( ( [ path ] ) => [ path , this.read( path ) ] ) );
+  sectionOf( path ) { return CheckinSettings.field( path ).section; },
+
+  // What was changed and not saved, in one section or in all of them.
+  edits( section ) {
+    return Object.fromEntries( Array.from( this.inputs )
+      .filter( ( [ path , { input , start } ] ) => ( !section || this.sectionOf( path ) === section ) && !input.disabled && this.read( path ) !== start )
+      .map( ( [ path ] ) => [ path , this.read( path ) ] ) );
   },
 
   editing() { return Object.keys( this.edits() ).length > 0; },
 
-  paint() {
+  changed() {
+    this.showLook();
+    this.markUnsaved();
+  },
+
+  // A folded card still says that something in it is not saved.
+  markUnsaved() {
+    const unsaved = new Set( Object.keys( this.edits() ).map( ( path ) => this.sectionOf( path ) ) );
+    this.cardOf.forEach( ( card , section ) => Dom.show( card.querySelector( "[data-unsaved]" ) , unsaved.has( section ) ) );
+  },
+
+  // Fills the cards of these sections. The others keep what was typed.
+  paint( sections = Array.from( this.cardOf.keys() ) ) {
     const { values , admin } = CheckinScreens;
-    this.inputs.clear();
-    const sections = new Map();
-    CheckinSettings.fields.forEach( ( field ) => {
-      if ( !sections.has( field.section ) ) sections.set( field.section , [] );
-      sections.get( field.section ).push( this.field( field , values[ field.path ] , admin ) );
+    sections.forEach( ( section ) => {
+      const card = this.cardOf.get( section );
+      const fields = CheckinSettings.fields.filter( ( field ) => field.section === section );
+      fields.forEach( ( { path } ) => this.inputs.delete( path ) );
+      const cells = fields.map( ( field ) => this.field( field , values[ field.path ] , admin ) );
+      if ( section === "qr" ) cells.push( this.lookPreview( admin ) );
+      Dom.swap( card.querySelector( "[data-fields]" ) , ...cells );
+      Dom.show( card.querySelector( "[type=submit]" ) , admin || fields.some( ( { computer } ) => computer ) );
     } );
-    sections.get( "qr" ).push( this.lookPreview( admin ) );
-    Dom.swap( Dom.get( "checkin-settings-fields" ) , ...Array.from( sections , ( [ section , cells ] ) => Dom.el( "fieldset" , { class: "mb-4" , children: [
-      Dom.el( "legend" , { class: "h5" , text: CheckinScreens.text( "section_" + section ) } ),
-      Dom.el( "div" , { class: "row g-3" , children: cells } ),
-    ] } ) ) );
+    if ( sections.includes( "computer" ) && this.found ) {
+      if ( this.found.asked === this.inputs.get( "printer.printer_name" ).start ) this.offerPrinters();
+      else this.findPrinters();
+    }
+    this.markUnsaved();
   },
 
   // ---- how the QR codes look (look.js) --------------------------------------
@@ -202,7 +248,7 @@ const CheckinSettingsScreen = CheckinScreens.add( {
       if ( cards ) input.querySelector( 'input[value="' + def + '"]' ).checked = true;
       else input.value = def;
     } );
-    this.showLook();
+    this.changed();
   },
 
   // A choice as cards: each with its name and, line by line, what it means.
@@ -238,7 +284,7 @@ const CheckinSettingsScreen = CheckinScreens.add( {
       Dom.show( shown , next !== "" );
       Dom.show( none , next !== "" && !disabled );
       if ( !next ) file.value = "";
-      this.showLook();
+      this.changed();
     };
     file.addEventListener( "change" , async () => {
       if ( !file.files.length ) return;
@@ -295,17 +341,17 @@ const CheckinSettingsScreen = CheckinScreens.add( {
     if ( help ) input.setAttribute( "aria-describedby" , id + "-help" );
     this.inputs.set( path , { input: input , start: input.value } );
     const label = Dom.el( "label" , { class: "form-label" , text: CheckinScreens.text( "setting_" + name ) , attrs: { for: id } } );
-    return Dom.el( "div" , { class: "col-md-6" , children: [
+    return Dom.el( "div" , { class: "col-sm-6 col-lg-12 col-xl-6" , children: [
       label,
       input,
       ...( help ? [ Dom.el( "div" , { class: "form-text" , text: help , attrs: { id: id + "-help" } } ) ] : [] ),
     ] } );
   },
 
-  async save( event ) {
+  async save( event , section ) {
     event.preventDefault();
     const { desk } = CheckinScreens;
-    const edits = this.edits();
+    const edits = this.edits( section );
     const before = Object.fromEntries( Object.keys( edits ).map( ( path ) => [ path , CheckinScreens.values[ path ] ] ) );
     if ( !Object.keys( edits ).length ) {
       Dom.toast( I18n.get( "ui.unchanged" ) , "ok" );
@@ -314,7 +360,7 @@ const CheckinSettingsScreen = CheckinScreens.add( {
     if ( CheckinScreens.desk !== desk ) return;
     const set = async ( values ) => {
       await desk.saveSettings( values );
-      if ( CheckinScreens.desk === desk ) this.paint();
+      if ( CheckinScreens.desk === desk ) this.paint( [ section ] );
     };
     try {
       await Undo.run( { label: CheckinScreens.text( "undo_settings" ) , toast: true , do: () => set( edits ) , undo: () => set( before ) } );
@@ -322,6 +368,6 @@ const CheckinSettingsScreen = CheckinScreens.add( {
       this.wrong( error );
       return;
     }
-    Undo.saved( Dom.get( "checkin-settings-form" ) );
+    Undo.saved( this.cardOf.get( section ) );
   },
 } );

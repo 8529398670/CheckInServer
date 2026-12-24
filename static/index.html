@@ -565,33 +565,105 @@
             </section>
         </section>
 
-        <section class="view" data-view="checkin-settings" data-path="/checkin-settings" data-checkin data-no-track hidden>
-          <h2 class="view-title" data-i18n="checkin.settings_heading"></h2>
-          <p class="text-body-secondary" data-i18n="checkin.settings_body"></p>
-          <form id="checkin-settings-form" class="card" autocomplete="off" novalidate>
-            <div class="card-body">
-              <div id="checkin-settings-fields"></div>
-              <!-- With This computer's settings, which are the last. -->
-              <p id="checkin-printer-state" class="small text-body-secondary" role="status"></p>
-              <ul id="checkin-printer-list" class="small text-body-secondary ps-3" hidden></ul>
-              <div class="row-actions">
-                <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
-                <button id="checkin-printer-test" type="button" class="btn btn-outline-secondary" data-i18n="checkin.printer_test" data-write></button>
-              </div>
+        <section class="view view-full" data-view="checkin-settings" data-path="/checkin-settings" data-checkin data-no-track hidden>
+          <h2 class="visually-hidden" data-i18n="checkin.settings_heading"></h2>
+          <!-- Two stacks, so that opening a card moves only the ones under it. -->
+          <div class="row g-3">
+            <div class="col-lg-6 vstack gap-3">
+              <details id="checkin-settings-check_in" class="card card-collapse" data-settings="check_in">
+                <summary class="card-header">
+                  <h3 class="card-title" data-i18n="checkin.section_check_in"></h3>
+                  <span class="badge text-bg-warning" data-i18n="checkin.settings_unsaved" data-unsaved hidden></span>
+                </summary>
+                <form class="card-body" autocomplete="off" novalidate>
+                  <div class="row g-3 mb-3" data-fields></div>
+                  <div class="row-actions">
+                    <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
+                  </div>
+                </form>
+              </details>
+              <details id="checkin-settings-pickup" class="card card-collapse" data-settings="pickup">
+                <summary class="card-header">
+                  <h3 class="card-title" data-i18n="checkin.section_pickup"></h3>
+                  <span class="badge text-bg-warning" data-i18n="checkin.settings_unsaved" data-unsaved hidden></span>
+                </summary>
+                <form class="card-body" autocomplete="off" novalidate>
+                  <div class="row g-3 mb-3" data-fields></div>
+                  <div class="row-actions">
+                    <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
+                  </div>
+                </form>
+              </details>
+              <details id="checkin-settings-site" class="card card-collapse" data-settings="site">
+                <summary class="card-header">
+                  <h3 class="card-title" data-i18n="checkin.section_site"></h3>
+                  <span class="badge text-bg-warning" data-i18n="checkin.settings_unsaved" data-unsaved hidden></span>
+                </summary>
+                <form class="card-body" autocomplete="off" novalidate>
+                  <div class="row g-3 mb-3" data-fields></div>
+                  <div class="row-actions">
+                    <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
+                  </div>
+                </form>
+              </details>
+              <details id="website-key-card" class="card card-collapse" hidden>
+                <summary class="card-header">
+                  <h3 class="card-title" data-i18n="checkin.website_key_heading"></h3>
+                  <span id="website-key-wanted" class="badge text-bg-warning" data-i18n="checkin.website_key_wanted" hidden></span>
+                </summary>
+                <div class="card-body">
+                  <p class="text-body-secondary" data-i18n="checkin.website_key_body"></p>
+                  <p id="website-key-state" class="mb-0" role="status"></p>
+                  <form id="website-key-form" class="mt-3" hidden>
+                    <label class="form-label" for="website-key-private" data-i18n="checkin.website_key_paste"></label>
+                    <input id="website-key-private" class="form-control mb-2" name="private" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" data-secret required />
+                    <button type="submit" class="btn btn-primary" data-i18n="checkin.website_key_save" data-write></button>
+                  </form>
+                </div>
+              </details>
             </div>
-          </form>
-          <section id="website-key-card" class="card mt-3" hidden>
-            <div class="card-body">
-              <h3 class="card-title" data-i18n="checkin.website_key_heading"></h3>
-              <p class="text-body-secondary" data-i18n="checkin.website_key_body"></p>
-              <p id="website-key-state" role="status"></p>
-              <form id="website-key-form" class="mb-0" hidden>
-                <label class="form-label" for="website-key-private" data-i18n="checkin.website_key_paste"></label>
-                <input id="website-key-private" class="form-control mb-2" name="private" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" data-secret required />
-                <button type="submit" class="btn btn-primary" data-i18n="checkin.website_key_save" data-write></button>
-              </form>
+            <div class="col-lg-6 vstack gap-3">
+              <details id="checkin-settings-computer" class="card card-collapse" data-settings="computer">
+                <summary class="card-header">
+                  <h3 class="card-title" data-i18n="checkin.section_computer"></h3>
+                  <span class="badge text-bg-warning" data-i18n="checkin.settings_unsaved" data-unsaved hidden></span>
+                </summary>
+                <form class="card-body" autocomplete="off" novalidate>
+                  <div class="row g-3 mb-3" data-fields></div>
+                  <p id="checkin-printer-state" class="small text-body-secondary" role="status"></p>
+                  <ul id="checkin-printer-list" class="small text-body-secondary ps-3" hidden></ul>
+                  <div class="row-actions">
+                    <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
+                    <button id="checkin-printer-test" type="button" class="btn btn-outline-secondary" data-i18n="checkin.printer_test" data-write></button>
+                  </div>
+                </form>
+              </details>
+              <details id="checkin-settings-tag" class="card card-collapse" data-settings="tag">
+                <summary class="card-header">
+                  <h3 class="card-title" data-i18n="checkin.section_tag"></h3>
+                  <span class="badge text-bg-warning" data-i18n="checkin.settings_unsaved" data-unsaved hidden></span>
+                </summary>
+                <form class="card-body" autocomplete="off" novalidate>
+                  <div class="row g-3 mb-3" data-fields></div>
+                  <div class="row-actions">
+                    <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
+                  </div>
+                </form>
+              </details>
+              <details id="checkin-settings-qr" class="card card-collapse" data-settings="qr">
+                <summary class="card-header">
+                  <h3 class="card-title" data-i18n="checkin.section_qr"></h3>
+                  <span class="badge text-bg-warning" data-i18n="checkin.settings_unsaved" data-unsaved hidden></span>
+                </summary>
+                <form class="card-body" autocomplete="off" novalidate>
+                  <div class="row g-3 mb-3" data-fields></div>
+                  <div class="row-actions">
+                    <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
+                  </div>
+                </form>
+              </details>
             </div>
-          </section>
+          </div>
         </section>
 
         <section class="view" data-view="sync" data-path="/sync" id="sync-panel" data-checkin data-no-track hidden>

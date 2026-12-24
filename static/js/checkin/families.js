@@ -14,27 +14,13 @@ const CheckinFamilies = CheckinScreens.add( {
       if ( this.form && !this.form.changed() ) this.close( false );
       this.paintList();
     } );
-    [ "families-today" , "families-all" , "families-duplicates" ].forEach( ( id ) => this.rememberOpen( Dom.get( id ) ) );
+    [ "families-today" , "families-all" , "families-duplicates" ].forEach( ( id ) => CheckinScreens.rememberOpen( Dom.get( id ) , () => this.paintPanels() ) );
     Dom.onPress( Dom.get( "family-save" ) , () => this.save() );
     Dom.get( "family-cancel" ).addEventListener( "click" , () => this.leave() );
     Dom.get( "family-check-in" ).addEventListener( "click" , () => CheckinScreens.go( "check-in" , { family: this.id } ) );
     Dom.onPress( Dom.get( "family-delete" ) , () => this.remove() );
     Dom.onPress( Dom.get( "family-new-code" ) , () => this.newCode() );
     CheckinPass.toggle( Dom.get( "family-pass-button" ) , Dom.get( "family-pass" ) , () => CheckinScreens.desk.pass( this.id ) );
-  },
-
-  // Whether each part was left open is this browser's. Until then it is as
-  // index.html has it.
-  rememberOpen( part ) {
-    const key = "checkin-open-" + part.id;
-    try {
-      const left = window.localStorage.getItem( key );
-      if ( left !== null ) part.open = left === "1";
-    } catch ( error ) { /* as it is */ }
-    part.addEventListener( "toggle" , () => {
-      try { window.localStorage.setItem( key , part.open ? "1" : "0" ); } catch ( error ) { /* not remembered */ }
-      if ( CheckinScreens.desk ) this.paintPanels();
-    } );
   },
 
   open( { family , back } ) {

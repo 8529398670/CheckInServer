@@ -122,7 +122,7 @@ It runs beside the hosted app, as a container that has none of its data.
 3. Run `docker/run.sh`, then `docker/run_site.sh`.
 4. Point the public address at `http://127.0.0.1:28418`.
 5. In the app, under **Check-In Settings**, enter the private half under
-   **Website key**, and the website's address as **Public Site Address**.
+   **Website Key**, and the website's address as **Public Site Address**.
 
 Families sign up on their phone and show the code at the desk. That works in
 offline mode too. Their own links, for changing their details at home, need
