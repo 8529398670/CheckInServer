@@ -25,7 +25,7 @@ const releaseHeader = "X-Checkin-Release"
 // What index.html loads, and what those files load in turn.
 var pageFile = regexp.MustCompile( `(?:src|href)="(/[^"]+\.(?:js|css|svg|ico|png|webmanifest))"` )
 
-var pageExtras = []string{ "/vendor/sodium.js" , "/vendor/fonts/bootstrap-icons.woff2" , "/vendor/fonts/ComicNeue-Regular.ttf" }
+var pageExtras = []string{ "/vendor/sodium.js" , "/vendor/fonts/bootstrap-icons.woff2" , "/vendor/fonts/ComicNeue-Regular.ttf" , "/icon-192.png" }
 
 type offlineRelease struct {
 	name    string

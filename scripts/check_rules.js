@@ -16,7 +16,7 @@ const same = ( a , b ) => JSON.stringify( a ) === JSON.stringify( b );
 const refused = ( run ) => { try { run(); return ""; } catch ( error ) { return error.code || String( error ); } };
 
 async function main() {
-  const { CheckinDays , CheckinText , CheckinRules , CheckinSettings , CheckinIndex , CheckinExport , CheckinTag , DocsSync } = await load();
+  const { CheckinDays , CheckinText , CheckinRules , CheckinSettings , CheckinIndex , CheckinExport , CheckinTag , CheckinLook , DocsSync } = await load();
   const ZONE = "America/New_York" , NOW = "2026-06-28T14:30:00.000Z" , TODAY = "2026-06-28";
   const about = { now: NOW , taken: () => false , threshold: 3 };
   const make = ( more = {} ) => CheckinRules.prepare( {
@@ -120,6 +120,14 @@ async function main() {
   const values = CheckinSettings.values( new Map( [ [ "pickup.mode" , "nonsense" ] , [ "printer.page_width" , 3 ] ] ) );
   check( "the defaults" , values[ "pickup.mode" ] === "off" && values[ "printer.page_width" ] === 3 && values[ "printer.page_height" ] === 4 && values[ "printer.rotation" ] === "90" && values[ "printer.printer_name" ] === "" && values[ "tag.logo" ].startsWith( "data:image/png;base64," ) && CheckinSettings.read( "tag.logo" , values[ "tag.logo" ] ) === values[ "tag.logo" ] );
   check( "a setting is checked" , refused( () => CheckinSettings.read( "printer.page_width" , "0.2" ) ) === "checkin_setting_float" && refused( () => CheckinSettings.read( "pickup.mode" , "maybe" ) ) === "checkin_setting_choice" && refused( () => CheckinSettings.read( "tag.logo" , "https://example.org/a.png" ) ) === "checkin_setting_picture" && refused( () => CheckinSettings.read( "time_zone" , "+05:00" ) ) === "checkin_setting_time_zone" && refused( () => CheckinSettings.read( "nothing" , 1 ) ) === "checkin_setting_unknown" );
+  check( "the default look" , JSON.stringify( CheckinLook.of( values ) ) === JSON.stringify( CheckinLook.DEFAULT ) );
+  check( "a look is checked" , refused( () => CheckinSettings.read( "qr.color" , "#ffe14d" ) ) === "checkin_setting_color" && refused( () => CheckinSettings.read( "qr.color" , "red" ) ) === "checkin_setting_color" && refused( () => CheckinSettings.read( "qr.dots" , "stars" ) ) === "checkin_setting_choice" && CheckinSettings.read( "qr.color" , "#1d4ed8" ) === "#1d4ed8" );
+  const odd = CheckinLook.read( { center: "icon" , color: "#ffffff" , dots: 3 , picture: "https://example.org/a.png" , corners: "square" , more: "x" } );
+  check( "a look from elsewhere" , JSON.stringify( odd ) === JSON.stringify( { ...CheckinLook.DEFAULT , center: "icon" , corners: "square" } ) && CheckinLook.read( null ).center === "cross" , odd );
+  for ( let count = 21; count <= 177; count += 4 ) for ( const aspect of [ 0.05 , 0.4 , 98 / 107 , 1 , 2.5 , 20 ] ) for ( const level of [ "M" , "Q" ] ) {
+    const [ across , down ] = CheckinLook.hole( count , aspect , level );
+    check( "the hole for the picture" , across > 0 && across % 2 === 1 && down % 2 === 1 && across <= count - 14 && down <= count - 14 && across * down <= 0.4 * CheckinLook.LOSS[ level ] * count * count , [ count , aspect , level , across , down ] );
+  }
   check( "only a printer and a name are a computer's own" , CheckinSettings.fields.filter( ( field ) => field.computer ).every( ( field ) => /^(printer|station)\./.test( field.path ) ) && CheckinSettings.ofId( "pickup-mode" ).path === "pickup.mode" && CheckinSettings.ofId( "station-name" ) === null );
 
   // ---- spreadsheets ----

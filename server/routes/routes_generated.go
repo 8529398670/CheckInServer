@@ -660,7 +660,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.listFamilyLinks , handlers.featureGuards()[ "checkin" ] , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/checkin/links" , apidoc.Op{
 		Summary: "Give the website families' info",
-		Description: "Keeps cards and forgets links, all or nothing. Safe to send again.",
+		Description: "Keeps cards and forgets links, all or nothing. Safe to send again. look is for admins: from anyone else the request is 403.",
 		Tag: "Checkin",
 		Feature: "checkin",
 		MCPHTTP: "Sealed cards, which no agent can open. Another copy of this app passes them on.",

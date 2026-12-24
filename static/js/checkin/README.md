@@ -25,6 +25,7 @@ The encrypted family records: the key and PIN, the offline copy, and syncing.
 | `pieces.js` | Text and buttons that the screens and the public website share |
 | `printer.js` | Prints a visit's tags: through this app, the print helper (`cmd/helper`) or the browser |
 | `print_page.js` | Draws the tags for the browser's own print window |
+| `look.js` | How the QR codes of passes look: shapes, colors and the picture in the middle. The public website uses it too |
 | `pass.js` | A family's phone pass: the links and how their QR codes are drawn |
 | `docs_crypto.js`, `docs_client.js`, `docs_api.js`, `docs_sync.js` | E2EEDB's browser client |
 

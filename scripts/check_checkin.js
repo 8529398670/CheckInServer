@@ -286,6 +286,17 @@ async function links( ann , bob , site ) {
   const fresh = await phone( bob.desk , made.id );
   check( "a new link" , fresh.secret !== lina.secret && await fresh.card() && ( await lina.ask() ).status === 404 && ( await lino.ask() ).status === 404 && ann.desk.byLink( lina.secret ) === null && ann.desk.waitingEdit( made.id ) === null );
 
+  // How the QR codes look, which only an admin's computer sends.
+  const look = async () => JSON.parse( ( await ( await fetch( site + "/look" ) ).json() ).look || "{}" );
+  await bob.desk.saveSettings( { "qr.center": "none" , "qr.color": "#1d4ed8" } );
+  await ann.sync();
+  await ann.desk.refresh();
+  await share( ann );
+  check( "a user's computer does not send the look" , ( await look() ).color !== "#1d4ed8" );
+  await bob.desk.shareLinks( true , true );
+  const shown = await look();
+  check( "the look on the website" , shown.color === "#1d4ed8" && shown.center === "none" && shown.dots === "classy-rounded" , shown );
+
   // Without a website address there are no links, and a removed family has none.
   await bob.desk.saveSettings( { "site.public_url": "" } );
   await share( bob );

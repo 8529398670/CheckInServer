@@ -41,7 +41,7 @@ const CheckinScannerTest = CheckinScreens.add( {
   // What the codes depend on.
   settings() {
     const { desk , values } = CheckinScreens;
-    return JSON.stringify( [ desk.websiteKey ? desk.websiteKey.public : "" , values[ "site.public_url" ] ] );
+    return JSON.stringify( [ desk.websiteKey ? desk.websiteKey.public : "" , values[ "site.public_url" ] , CheckinLook.of( values ) ] );
   },
 
   clear() {
@@ -87,6 +87,8 @@ const CheckinScannerTest = CheckinScreens.add( {
     this.field.focus();
     const wide = Number( this.width.value ) , holder = Dom.get( "scanner-test-codes" );
     try {
+      await CheckinPass.ready;
+      if ( this.asked !== asked ) return;
       const codes = [ this.lines( this.BARCODE , wide ) , this.square( CheckinScreens.text( "scanner_number" ) , this.BARCODE + "2" , wide ) ];
       const online_codes = [];
       if ( online ) {

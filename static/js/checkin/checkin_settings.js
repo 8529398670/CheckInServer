@@ -8,6 +8,7 @@ const CheckinSettingsScreen = CheckinScreens.add( {
     Dom.onPress( Dom.get( "checkin-printer-test" ) , () => this.test() );
     Dom.onSubmit( Dom.get( "checkin-settings-form" ) , ( event ) => this.save( event ) );
     Dom.onSubmit( Dom.get( "website-key-form" ) , ( event ) => this.saveKey( event ) );
+    Dom.get( "checkin-settings-fields" ).addEventListener( "input" , () => this.showLook() );
   },
 
   open() {
@@ -22,6 +23,7 @@ const CheckinSettingsScreen = CheckinScreens.add( {
 
   clear() {
     this.inputs.clear();
+    this.lookAt = null;
     Dom.clear( Dom.get( "checkin-settings-fields" ) );
   },
 
@@ -159,10 +161,48 @@ const CheckinSettingsScreen = CheckinScreens.add( {
       if ( !sections.has( field.section ) ) sections.set( field.section , [] );
       sections.get( field.section ).push( this.field( field , values[ field.path ] , admin ) );
     } );
+    sections.get( "qr" ).push( this.lookPreview( admin ) );
     Dom.swap( Dom.get( "checkin-settings-fields" ) , ...Array.from( sections , ( [ section , cells ] ) => Dom.el( "fieldset" , { class: "mb-4" , children: [
       Dom.el( "legend" , { class: "h5" , text: CheckinScreens.text( "section_" + section ) } ),
       Dom.el( "div" , { class: "row g-3" , children: cells } ),
     ] } ) ) );
+  },
+
+  // ---- how the QR codes look (look.js) --------------------------------------
+
+  // A code as the form has it now, saved or not. It is of nobody.
+  lookPreview( admin ) {
+    this.lookAt = Dom.el( "div" , { class: "checkin-look" } );
+    const reset = CheckinScreens.button( CheckinScreens.text( "look_reset" ) , () => this.resetLook() , { class: "btn-sm" } );
+    Dom.show( reset , admin );
+    this.showLook();
+    return Dom.el( "div" , { class: "col-12" , children: [
+      Dom.el( "div" , { class: "form-label" , text: CheckinScreens.text( "look_preview" ) } ),
+      Dom.el( "div" , { class: "d-flex flex-wrap align-items-end gap-3" , children: [ this.lookAt , reset ] } ),
+      Dom.el( "div" , { class: "form-text" , text: CheckinScreens.text( "look_help" ) } ),
+    ] } );
+  },
+
+  async showLook() {
+    const at = this.lookAt;
+    if ( !at ) return;
+    const values = Object.fromEntries( Array.from( this.inputs.keys() ).filter( ( path ) => path.startsWith( "qr." ) ).map( ( path ) => [ path , this.read( path ) ] ) );
+    const asked = {};
+    at._asked = asked;
+    const look = await CheckinLook.load( CheckinLook.of( values ) );
+    if ( at._asked !== asked ) return;
+    const text = CheckinPass.code( { site: CheckinScreens.values[ "site.public_url" ] || "https://example.org" , secret: CheckinScannerTest.SECRET } );
+    CheckinPass.paint( at , text , 200 , look );
+  },
+
+  // Puts the default look in the form, to be saved. Their own picture stays.
+  resetLook() {
+    CheckinSettings.fields.filter( ( { path } ) => path.startsWith( "qr." ) && path !== "qr.picture" ).forEach( ( { path , def } ) => {
+      const { input , cards } = this.inputs.get( path );
+      if ( cards ) input.querySelector( 'input[value="' + def + '"]' ).checked = true;
+      else input.value = def;
+    } );
+    this.showLook();
   },
 
   // A choice as cards: each with its name and, line by line, what it means.
@@ -181,13 +221,13 @@ const CheckinSettingsScreen = CheckinScreens.add( {
     return Dom.el( "div" , { class: "col-12" , children: [ holder ] } );
   },
 
-  // A picture: what is chosen is made small enough for a tag, and kept as the
-  // address of its own data. "" is none.
+  // A picture: what is chosen is made small enough for a tag or a QR code, and
+  // kept as the address of its own data. "" is none.
   WIDEST: 600,
-  picture( path , name , id , help , value , disabled ) {
-    const shown = Dom.el( "img" , { class: "checkin-logo" , attrs: { alt: CheckinScreens.text( "logo_label" ) } } );
+  picture( { path , widest = this.WIDEST , check } , name , id , help , value , disabled ) {
+    const shown = Dom.el( "img" , { class: "checkin-logo" , attrs: { alt: CheckinScreens.text( "shown_" + name ) } } );
     const file = Dom.el( "input" , { class: "form-control" , attrs: { id: id , type: "file" , accept: "image/*" , "aria-describedby": id + "-help" } } );
-    const none = CheckinScreens.button( CheckinScreens.text( "logo_remove" ) , () => put( "" ) , { class: "btn-sm" } );
+    const none = CheckinScreens.button( CheckinScreens.text( "remove_" + name ) , () => put( "" ) , { class: "btn-sm" } );
     const at = { input: file , start: value , picture: true };
     // What a file field answers is only its name.
     const held = { value: value };
@@ -198,11 +238,12 @@ const CheckinSettingsScreen = CheckinScreens.add( {
       Dom.show( shown , next !== "" );
       Dom.show( none , next !== "" && !disabled );
       if ( !next ) file.value = "";
+      this.showLook();
     };
     file.addEventListener( "change" , async () => {
       if ( !file.files.length ) return;
       try {
-        put( await this.small( file.files[ 0 ] ) );
+        put( await this.small( file.files[ 0 ] , widest , check ) );
       } catch ( error ) {
         file.value = "";
         Dom.fieldError( file , I18n.get( "errors.checkin_setting_picture" ) );
@@ -218,18 +259,17 @@ const CheckinSettingsScreen = CheckinScreens.add( {
     ] } );
   },
 
-  // A PNG no wider or higher than WIDEST, smaller still if it is too big to
-  // keep.
-  async small( file ) {
+  // A PNG no wider or higher than widest, smaller still until it passes check.
+  async small( file , widest , check ) {
     const picture = await createImageBitmap( file );
-    for ( let most = this.WIDEST; most >= 100; most = Math.round( most * 0.75 ) ) {
+    for ( let most = widest; most >= 100; most = Math.round( most * 0.75 ) ) {
       const scale = Math.min( 1 , most / Math.max( picture.width , picture.height ) );
       const canvas = Dom.el( "canvas" );
       canvas.width = Math.max( 1 , Math.round( picture.width * scale ) );
       canvas.height = Math.max( 1 , Math.round( picture.height * scale ) );
       canvas.getContext( "2d" ).drawImage( picture , 0 , 0 , canvas.width , canvas.height );
       const address = canvas.toDataURL( "image/png" );
-      if ( address.length <= CheckinSettings.PICTURE_MAX ) return address;
+      if ( check( address ) ) return address;
     }
     throw CheckinRules.fail( "checkin_setting_picture" );
   },
@@ -241,12 +281,13 @@ const CheckinSettingsScreen = CheckinScreens.add( {
     const help = CheckinScreens.text( "help_" + name );
     const printer = path === "printer.printer_name";
     const disabled = App.currentUser.role === "viewer" || ( !admin && !computer );
-    if ( kind === "picture" ) return this.picture( path , name , id , help , value , disabled );
+    if ( kind === "picture" ) return this.picture( field , name , id , help , value , disabled );
     if ( field.cards ) return this.cards( field , name , id , help , value , disabled );
     let input;
     if ( kind === "choice" ) input = Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: choices.map( ( each ) => Dom.el( "option" , { text: CheckinScreens.text( "choice_" + name + "_" + each ) , attrs: { value: each } } ) ) } );
     // Filled in by findPrinters, from what the print helper sees.
     else if ( printer ) input = Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: [ this.printerOption( "" , null ) , ...( value ? [ this.printerOption( value , null ) ] : [] ) ] } );
+    else if ( kind === "color" ) input = Dom.el( "input" , { class: "form-control form-control-color" , attrs: { id: id , type: "color" } } );
     else input = Dom.el( "input" , { class: "form-control" , attrs: { id: id , type: kind === "text" ? "text" : "number" , autocomplete: "off" } } );
     input.value = value;
     if ( kind === "int" || kind === "float" ) Object.assign( input , { min: low , max: high , step: kind === "int" ? 1 : "any" } );

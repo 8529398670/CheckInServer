@@ -488,6 +488,14 @@ const CheckinSettings = {
     { path: "pickup.mode" , section: "pickup" , kind: "choice" , cards: true , def: "off" , choices: [ "off" , "code" , "code_checkout" ] },
     // A PNG as a data: address, or "" for tags without one.
     { path: "tag.logo" , section: "tag" , kind: "picture" , def: CheckinLogo , problem: "checkin_setting_picture" , check: ( text ) => text === "" || ( text.length <= CheckinSettings.PICTURE_MAX && /^data:image\/png;base64,[A-Za-z0-9+\/]+=*$/.test( text ) ) },
+    // How families' QR codes look (look.js), which a preview shows.
+    { path: "qr.center" , section: "qr" , kind: "choice" , cards: true , def: CheckinLook.DEFAULT.center , choices: CheckinLook.CENTERS },
+    { path: "qr.picture" , section: "qr" , kind: "picture" , widest: 240 , def: CheckinLook.DEFAULT.picture , problem: "checkin_setting_picture" , check: ( text ) => CheckinLook.validPicture( text ) },
+    { path: "qr.dots" , section: "qr" , kind: "choice" , def: CheckinLook.DEFAULT.dots , choices: CheckinLook.DOTS },
+    { path: "qr.color" , section: "qr" , kind: "color" , def: CheckinLook.DEFAULT.color , problem: "checkin_setting_color" , check: ( text ) => CheckinLook.validColor( text ) },
+    { path: "qr.corners" , section: "qr" , kind: "choice" , def: CheckinLook.DEFAULT.corners , choices: CheckinLook.CORNERS },
+    { path: "qr.corner_color" , section: "qr" , kind: "color" , def: CheckinLook.DEFAULT.corner_color , problem: "checkin_setting_color" , check: ( text ) => CheckinLook.validColor( text ) },
+    { path: "qr.corner_dots" , section: "qr" , kind: "choice" , def: CheckinLook.DEFAULT.corner_dots , choices: CheckinLook.CORNER_DOTS },
     { path: "site.public_url" , section: "site" , kind: "text" , def: "" , problem: "checkin_setting_site" , check: ( text ) => text === "" || /^https?:\/\/[^\s\/]+$/.test( text ) },
     { path: "printer.printer_name" , section: "computer" , kind: "text" , computer: true , def: "" },
     { path: "printer.speed" , section: "computer" , kind: "int" , computer: true , def: 2 , low: 1 , high: 20 },

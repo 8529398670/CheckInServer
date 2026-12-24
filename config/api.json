@@ -9930,10 +9930,15 @@
                         "$ref": "#/components/schemas/FamilyLink"
                       },
                       "type": "array"
+                    },
+                    "look": {
+                      "description": "How families' QR codes look on the website, as JSON, or empty. Not sealed.",
+                      "type": "string"
                     }
                   },
                   "required": [
-                    "links"
+                    "links",
+                    "look"
                   ],
                   "type": "object"
                 }
@@ -9972,7 +9977,7 @@
         "x-mcp-http": "Sealed cards, which no agent can open. Another copy of this app passes them on."
       },
       "post": {
-        "description": "Keeps cards and forgets links, all or nothing. Safe to send again.",
+        "description": "Keeps cards and forgets links, all or nothing. Safe to send again. look is for admins: from anyone else the request is 403.",
         "operationId": "post_api_checkin_links",
         "requestBody": {
           "content": {
@@ -9989,6 +9994,10 @@
                   },
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "look": {
+                    "description": "How families' QR codes look, as a JSON object. Only from an admin.",
                     "type": "string"
                   },
                   "remove": {

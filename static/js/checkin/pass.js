@@ -32,43 +32,62 @@ const CheckinPass = {
   // ---- the QR code ----------------------------------------------------------
 
   // A long one corrects fewer errors, which keeps its dots large enough to scan.
-  level( data ) { return data.length > 64 ? "M" : "Q"; },
+  // Not with an icon or a picture of their own in the middle: with "M", zbar reads
+  // no long code with the icon, whatever its size.
+  level( data , { center } = this.look || CheckinLook.DEFAULT ) { return data.length > 64 && ![ "icon" , "picture" ].includes( center ) ? "M" : "Q"; },
 
   // The code's squares, from vendor/qrcode.js. A secret is in letters a QR code
   // packs tighter, which it only does for a whole text, so the parts are told
   // apart here.
-  layout( data ) {
+  //
+  // Never version 7: the picture covers the mark in its middle, and some scanners
+  // then cannot read it.
+  layout( data , look ) {
     const whole = /^\d+$/.test( data ) ? "Numeric" : /^[0-9A-Z $%*+\-.\/:]+$/.test( data ) ? "Alphanumeric" : "Byte";
     const [ , front , secret ] = /^([^#a-z]+)#(\.[A-Z2-7]{26})$/.exec( data ) || [];
     const parts = secret ? [ [ front , "Alphanumeric" ] , [ "#" , "Byte" ] , [ secret , "Alphanumeric" ] ] : [ [ data , whole ] ];
-    const made = qrcode( 0 , this.level( data ) );
-    parts.forEach( ( [ text , mode ] ) => made.addData( text , mode ) );
-    made.make();
-    return made;
+    const drawn = ( version ) => {
+      const made = qrcode( version , this.level( data , look ) );
+      parts.forEach( ( [ text , mode ] ) => made.addData( text , mode ) );
+      made.make();
+      return made;
+    };
+    const smallest = drawn( 0 );
+    return smallest.getModuleCount() === 45 ? drawn( 8 ) : smallest;
   },
 
-  // Draws data on a canvas of size dots, white margin included.
-  canvas( data , size ) {
-    const made = this.layout( data ) , count = made.getModuleCount();
+  // The look of every code here, from CheckinLook.load, and when it is there:
+  // await ready before drawing.
+  look: null,
+  ready: Promise.resolve(),
+  using: "",
+
+  // look: from CheckinLook.of or read. Answers when it is ready.
+  use( look ) {
+    const using = JSON.stringify( look );
+    if ( using === this.using ) return this.ready;
+    this.using = using;
+    this.ready = CheckinLook.load( look ).then( ( loaded ) => { if ( this.using === using ) this.look = loaded; } );
+    return this.ready;
+  },
+
+  // Draws data on a canvas of at most size dots, white margin included.
+  canvas( data , size , look = this.look || CheckinLook.DEFAULT ) {
+    const made = this.layout( data , look ) , count = made.getModuleCount();
     const canvas = Dom.el( "canvas" );
     const dot = Math.max( Math.floor( size / ( count + 8 ) ) , 1 );
     canvas.width = canvas.height = dot * ( count + 8 );
     const context = canvas.getContext( "2d" );
     context.fillStyle = "#ffffff";
     context.fillRect( 0 , 0 , canvas.width , canvas.height );
-    context.fillStyle = "#000000";
-    for ( let row = 0; row < count; row += 1 ) {
-      for ( let column = 0; column < count; column += 1 ) {
-        if ( made.isDark( row , column ) ) context.fillRect( ( column + 4 ) * dot , ( row + 4 ) * dot , dot , dot );
-      }
-    }
+    CheckinLook.draw( context , made , this.level( data , look ) , look , 4 * dot , dot );
     return canvas;
   },
 
   // Draws data into holder.
-  paint( holder , data , size ) {
+  paint( holder , data , size , look ) {
     // Three times the size it is shown at, for sharp screens.
-    const canvas = this.canvas( data , size * 3 );
+    const canvas = this.canvas( data , size * 3 , look );
     canvas.className = "checkin-pass";
     canvas.setAttribute( "role" , "img" );
     canvas.setAttribute( "aria-label" , I18n.get( "checkin.pass_label" ) );
@@ -89,6 +108,7 @@ const CheckinPass = {
       const asked = {};
       holder._asked = asked;
       const found = await of();
+      await this.ready;
       if ( holder._asked !== asked ) return;
       this.paint( holder , this.code( found ) , 240 );
       holder.prepend( Dom.el( "p" , { class: "small" , text: I18n.get( found.secret && found.site ? "checkin.send_body" : found.site ? "checkin.pass_body" : "checkin.pass_no_site" ) } ) );

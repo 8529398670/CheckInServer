@@ -11,7 +11,13 @@ const Home = {
 			Phone.forget();
 			this.paint();
 		} );
+		await CheckinPass.use( Phone.look() );
 		this.paint();
+		Phone.askLook().then( async ( look ) => {
+			if ( JSON.stringify( look ) === CheckinPass.using ) return;
+			await CheckinPass.use( look );
+			this.paint();
+		} );
 		const found = await Phone.load();
 		if ( Phone.get( "link" ) ) this.paint();
 		if ( found === "gone" ) Phone.notice( "link_gone" );
@@ -87,8 +93,8 @@ const Home = {
 			context.font = "700 72px system-ui, sans-serif";
 			context.fillText( document.title , canvas.width / 2 , 180 , 840 );
 		}
-		context.imageSmoothingEnabled = false;
-		context.drawImage( CheckinPass.canvas( this.data , 780 ) , 60 , 300 , 780 , 780 );
+		const code = CheckinPass.canvas( this.data , 780 );
+		context.drawImage( code , Math.round( ( canvas.width - code.width ) / 2 ) , 300 + Math.round( ( 780 - code.height ) / 2 ) );
 		if ( this.pass ) {
 			context.font = "600 52px ui-monospace, Menlo, Consolas, monospace";
 			context.fillText( this.pass , canvas.width / 2 , 1180 , 840 );

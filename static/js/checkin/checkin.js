@@ -123,7 +123,7 @@ const Checkin = {
   async shareLinks() {
     const desk = this.desk;
     if ( !this.store || !this.ready || !desk ) return;
-    await desk.shareLinks( this.me.role !== "viewer" ).catch( () => {} );
+    await desk.shareLinks( this.me.role !== "viewer" , App.isAdmin( this.me ) ).catch( () => {} );
     if ( this.desk === desk && this.ready ) CheckinScreens.refresh();
   },
 
@@ -671,6 +671,7 @@ const Checkin = {
       if ( this.store === store ) App.showError( Dom.worded( error ) );
       return;
     }
+    CheckinPass.use( CheckinLook.of( this.desk.index.values ) );
     if ( this.ready ) {
       CheckinScreens.refresh();
     } else {

@@ -36,6 +36,7 @@ var shared = map[string]string{
 	"/js/i18n.js":                         "text/javascript; charset=utf-8",
 	"/js/checkin/pieces.js":                "text/javascript; charset=utf-8",
 	"/js/checkin/phone_code.js":            "text/javascript; charset=utf-8",
+	"/js/checkin/look.js":                  "text/javascript; charset=utf-8",
 	"/js/checkin/pass.js":                  "text/javascript; charset=utf-8",
 	"/js/checkin/print_page.js":            "text/javascript; charset=utf-8",
 	"/js/checkin/family_form.js":           "text/javascript; charset=utf-8",
@@ -109,6 +110,7 @@ func newSite( settings Settings , root string ) ( made *site , err error ) {
 	icons := brand.Bodies( look , icon )
 	made.files[ "/icon.svg" ] = newFile( "image/svg+xml" , icons[ "/icon.svg" ] )
 	made.files[ "/icon.png" ] = newFile( "image/png" , icons[ "/icon-512.png" ] )
+	made.files[ "/icon-192.png" ] = newFile( "image/png" , icons[ "/icon-192.png" ] )
 	made.files[ "/touch-icon.png" ] = newFile( "image/png" , icons[ "/apple-touch-icon.png" ] )
 	made.files[ "/site/brand.css" ] = newFile( "text/css; charset=utf-8" , brandCSS( look ) )
 	manifest , err := json.Marshal( map[string]any{
@@ -222,6 +224,10 @@ func ( made *site ) ServeHTTP( w http.ResponseWriter , r *http.Request ) {
 	}
 	if strings.HasPrefix( r.URL.Path , "/link/" ) {
 		made.links.ServeHTTP( w , r )
+		return
+	}
+	if r.URL.Path == "/look" {
+		made.links.look( w , r )
 		return
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
