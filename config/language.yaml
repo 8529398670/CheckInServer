@@ -488,7 +488,7 @@ checkin:
   remove_tag_logo: "Remove Logo"
   section_qr: "QR Codes"
   setting_qr_center: "Middle of the Code"
-  help_qr_center: "Families' codes look like this here and on the public website, and so do the codes of login and invite links. Phones follow when they are next online."
+  help_qr_center: "Families' codes look like this here and on the public website, and so do the codes for login links, invite links and two-factor setup. Phones follow when they are next online."
   choice_qr_center_cross: "Cross"
   means_qr_center_cross: |
     The Master's Closet's cross.
